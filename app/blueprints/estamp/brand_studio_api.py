@@ -26,7 +26,9 @@ from app.services.brand_studio_engine import (
     BRAND_PALETTES,
     FONT_PAIRINGS,
     GOOGLE_FONTS_URL,
+    GOOGLE_FONTS_URLS,
     INDUSTRIES,
+    LOGO_SHAPES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     generate_logo_concepts,
@@ -72,9 +74,11 @@ def get_brand_catalog():
         icons=BRAND_ICONS,
         total_icons=len(BRAND_ICONS) + catalog_total_count(),
         sectors=ICON_SECTORS,
+        shapes=LOGO_SHAPES,
         palettes=BRAND_PALETTES,
         fonts=FONT_PAIRINGS,
         google_fonts_url=GOOGLE_FONTS_URL,
+        google_fonts_urls=GOOGLE_FONTS_URLS,
         industries=INDUSTRIES,
         mockups=MOCKUP_CATALOG,
     ), 200
@@ -148,6 +152,7 @@ def kits_collection():
     if not brand_name:
         return jsonify(error="brand_name is required"), 400
 
+    composition = data.get("composition") if isinstance(data.get("composition"), dict) else None
     params = {
         "brand_name": brand_name,
         "tagline": (data.get("tagline") or "").strip(),
@@ -166,7 +171,7 @@ def kits_collection():
         "dark_color": sanitize_hex(data.get("dark_color") or "#0f172a"),
         "light_color": sanitize_hex(data.get("light_color") or "#f4f7fc"),
     }
-    svgs = render_logo_variants(params)
+    svgs = render_logo_variants({**params, "composition": composition})
     guidelines = build_brand_guidelines(params)
 
     kit = BrandIdentityKit(
@@ -174,6 +179,7 @@ def kits_collection():
         created_by_id=actor.id,
         kit_ref=BrandIdentityKit.generate_ref(actor.organization_id),
         **params,
+        composition_json=composition,
         **svgs,
         guidelines_json=guidelines,
     )
@@ -205,6 +211,8 @@ def kit_item(kit_id: int):
             setattr(kit, field, str(data[field]).strip())
     if "custom_icon_paths" in data:
         kit.custom_icon_paths = sanitize_custom_svg_paths(data.get("custom_icon_paths") or "")
+    if "composition" in data and isinstance(data.get("composition"), dict):
+        kit.composition_json = data.get("composition")
     for cfield in ("primary_color", "secondary_color", "accent_color", "dark_color", "light_color"):
         if cfield in data and data[cfield]:
             setattr(kit, cfield, sanitize_hex(str(data[cfield])))

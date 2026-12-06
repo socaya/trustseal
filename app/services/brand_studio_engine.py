@@ -288,36 +288,121 @@ BRAND_PALETTES: list[dict[str, str]] = [
     {"id": "graphite_minimal", "name": "Graphite Architectural", "primary": "#1e293b", "secondary": "#0284c7", "accent": "#334155", "dark": "#0f172a", "light": "#f8fafc"},
 ]
 
-GOOGLE_FONTS_URL = (
-    "https://fonts.googleapis.com/css2?"
-    "family=Cinzel:wght@600;700;800"
-    "&family=Cormorant+Garamond:wght@600;700"
-    "&family=Inter:wght@400;500;600;700;800"
-    "&family=JetBrains+Mono:wght@500;700;800"
-    "&family=Merriweather:wght@700;900"
-    "&family=Montserrat:wght@600;700;800"
-    "&family=Oswald:wght@500;600;700"
-    "&family=Playfair+Display:wght@600;700;800"
-    "&family=Plus+Jakarta+Sans:wght@500;600;700;800"
-    "&family=Poppins:wght@500;600;700;800"
-    "&family=Raleway:wght@500;600;700;800"
-    "&family=Space+Grotesk:wght@500;600;700"
-    "&display=swap"
-)
-
+# 60 Curated Google Web Fonts across 6 categories (loaded cleanly via 2 compact CSS links)
 FONT_PAIRINGS: list[dict[str, str]] = [
-    {"id": "inter_clean", "name": "Inter", "family": "Inter", "heading": "'Inter', -apple-system, sans-serif", "body": "'Inter', -apple-system, sans-serif", "label": "Modern Executive Sans"},
-    {"id": "montserrat_bold", "name": "Montserrat", "family": "Montserrat", "heading": "'Montserrat', 'Inter', sans-serif", "body": "'Inter', sans-serif", "label": "Geometric Corporate"},
-    {"id": "playfair_lux", "name": "Playfair Display", "family": "Playfair Display", "heading": "'Playfair Display', Georgia, serif", "body": "'Inter', sans-serif", "label": "Luxury Editorial Serif"},
-    {"id": "cinzel_sovereign", "name": "Cinzel", "family": "Cinzel", "heading": "'Cinzel', Georgia, serif", "body": "'Inter', sans-serif", "label": "Sovereign & Legal Capitals"},
-    {"id": "jakarta_tech", "name": "Plus Jakarta Sans", "family": "Plus Jakarta Sans", "heading": "'Plus Jakarta Sans', 'Inter', sans-serif", "body": "'Plus Jakarta Sans', sans-serif", "label": "Tech & SaaS Precision"},
-    {"id": "space_grotesk", "name": "Space Grotesk", "family": "Space Grotesk", "heading": "'Space Grotesk', 'Inter', sans-serif", "body": "'Inter', sans-serif", "label": "Engineering & AI"},
-    {"id": "cormorant_private", "name": "Cormorant Garamond", "family": "Cormorant Garamond", "heading": "'Cormorant Garamond', Georgia, serif", "body": "'Inter', sans-serif", "label": "Private Banking & Heritage"},
-    {"id": "oswald_industrial", "name": "Oswald", "family": "Oswald", "heading": "'Oswald', 'Helvetica Neue', sans-serif", "body": "'Inter', sans-serif", "label": "Industrial & Logistics"},
-    {"id": "merriweather_inst", "name": "Merriweather", "family": "Merriweather", "heading": "'Merriweather', Georgia, serif", "body": "'Inter', sans-serif", "label": "Institutional & Publishing"},
-    {"id": "poppins_retail", "name": "Poppins", "family": "Poppins", "heading": "'Poppins', 'Inter', sans-serif", "body": "'Poppins', sans-serif", "label": "Consumer & Retail"},
-    {"id": "raleway_arch", "name": "Raleway", "family": "Raleway", "heading": "'Raleway', 'Helvetica Neue', sans-serif", "body": "'Inter', sans-serif", "label": "Architectural Minimalist"},
-    {"id": "jetbrains_cyber", "name": "JetBrains Mono", "family": "JetBrains Mono", "heading": "'JetBrains Mono', monospace", "body": "'Inter', sans-serif", "label": "Cybersecurity & FinTech"},
+    # Modern Sans (14)
+    {"id": "inter", "name": "Inter", "family": "Inter", "category": "Modern Sans", "heading": "'Inter', sans-serif", "body": "'Inter', sans-serif", "label": "Executive Clean"},
+    {"id": "montserrat", "name": "Montserrat", "family": "Montserrat", "category": "Modern Sans", "heading": "'Montserrat', sans-serif", "body": "'Inter', sans-serif", "label": "Geometric Corporate"},
+    {"id": "jakarta", "name": "Plus Jakarta Sans", "family": "Plus Jakarta Sans", "category": "Modern Sans", "heading": "'Plus Jakarta Sans', sans-serif", "body": "'Plus Jakarta Sans', sans-serif", "label": "Modern SaaS"},
+    {"id": "poppins", "name": "Poppins", "family": "Poppins", "category": "Modern Sans", "heading": "'Poppins', sans-serif", "body": "'Inter', sans-serif", "label": "Friendly Geometric"},
+    {"id": "raleway", "name": "Raleway", "family": "Raleway", "category": "Modern Sans", "heading": "'Raleway', sans-serif", "body": "'Inter', sans-serif", "label": "Architectural Thin"},
+    {"id": "dm_sans", "name": "DM Sans", "family": "DM Sans", "category": "Modern Sans", "heading": "'DM Sans', sans-serif", "body": "'DM Sans', sans-serif", "label": "Crisp Product"},
+    {"id": "outfit", "name": "Outfit", "family": "Outfit", "category": "Modern Sans", "heading": "'Outfit', sans-serif", "body": "'Inter', sans-serif", "label": "Contemporary Bold"},
+    {"id": "manrope", "name": "Manrope", "family": "Manrope", "category": "Modern Sans", "heading": "'Manrope', sans-serif", "body": "'Inter', sans-serif", "label": "Fintech Precision"},
+    {"id": "work_sans", "name": "Work Sans", "family": "Work Sans", "category": "Modern Sans", "heading": "'Work Sans', sans-serif", "body": "'Inter', sans-serif", "label": "Editorial Utility"},
+    {"id": "rubik", "name": "Rubik", "family": "Rubik", "category": "Modern Sans", "heading": "'Rubik', sans-serif", "body": "'Inter', sans-serif", "label": "Rounded Tech"},
+    {"id": "nunito_sans", "name": "Nunito Sans", "family": "Nunito Sans", "category": "Modern Sans", "heading": "'Nunito Sans', sans-serif", "body": "'Nunito Sans', sans-serif", "label": "Balanced Warm"},
+    {"id": "quicksand", "name": "Quicksand", "family": "Quicksand", "category": "Modern Sans", "heading": "'Quicksand', sans-serif", "body": "'Inter', sans-serif", "label": "Soft Minimal"},
+    {"id": "josefin_sans", "name": "Josefin Sans", "family": "Josefin Sans", "category": "Modern Sans", "heading": "'Josefin Sans', sans-serif", "body": "'Inter', sans-serif", "label": "Vintage Geometric"},
+    {"id": "syne", "name": "Syne", "family": "Syne", "category": "Modern Sans", "heading": "'Syne', sans-serif", "body": "'Inter', sans-serif", "label": "Avant-Garde Studio"},
+
+    # Geometric & Tech (10)
+    {"id": "space_grotesk", "name": "Space Grotesk", "family": "Space Grotesk", "category": "Tech & Futuristic", "heading": "'Space Grotesk', sans-serif", "body": "'Inter', sans-serif", "label": "AI & Engineering"},
+    {"id": "orbitron", "name": "Orbitron", "family": "Orbitron", "category": "Tech & Futuristic", "heading": "'Orbitron', sans-serif", "body": "'Inter', sans-serif", "label": "Aerospace & Cyber"},
+    {"id": "exo_2", "name": "Exo 2", "family": "Exo 2", "category": "Tech & Futuristic", "heading": "'Exo 2', sans-serif", "body": "'Inter', sans-serif", "label": "Dynamic Tech"},
+    {"id": "rajdhani", "name": "Rajdhani", "family": "Rajdhani", "category": "Tech & Futuristic", "heading": "'Rajdhani', sans-serif", "body": "'Inter', sans-serif", "label": "Squared Industrial"},
+    {"id": "chakra_petch", "name": "Chakra Petch", "family": "Chakra Petch", "category": "Tech & Futuristic", "heading": "'Chakra Petch', sans-serif", "body": "'Inter', sans-serif", "label": "Hardware & EV"},
+    {"id": "audiowide", "name": "Audiowide", "family": "Audiowide", "category": "Tech & Futuristic", "heading": "'Audiowide', sans-serif", "body": "'Inter', sans-serif", "label": "Media & Audio"},
+    {"id": "sora", "name": "Sora", "family": "Sora", "category": "Tech & Futuristic", "heading": "'Sora', sans-serif", "body": "'Inter', sans-serif", "label": "Next-Gen Cloud"},
+    {"id": "lexend", "name": "Lexend", "family": "Lexend", "category": "Tech & Futuristic", "heading": "'Lexend', sans-serif", "body": "'Inter', sans-serif", "label": "Hyper-Legible"},
+    {"id": "oxanium", "name": "Oxanium", "family": "Oxanium", "category": "Tech & Futuristic", "heading": "'Oxanium', sans-serif", "body": "'Inter', sans-serif", "label": "Robotics & Gaming"},
+    {"id": "michroma", "name": "Michroma", "family": "Michroma", "category": "Tech & Futuristic", "heading": "'Michroma', sans-serif", "body": "'Inter', sans-serif", "label": "Wide Automotive"},
+
+    # Luxury & Editorial Serif (12)
+    {"id": "playfair", "name": "Playfair Display", "family": "Playfair Display", "category": "Luxury Serif", "heading": "'Playfair Display', Georgia, serif", "body": "'Inter', sans-serif", "label": "Luxury Editorial"},
+    {"id": "cinzel", "name": "Cinzel", "family": "Cinzel", "category": "Luxury Serif", "heading": "'Cinzel', Georgia, serif", "body": "'Inter', sans-serif", "label": "Sovereign Capitals"},
+    {"id": "cormorant", "name": "Cormorant Garamond", "family": "Cormorant Garamond", "category": "Luxury Serif", "heading": "'Cormorant Garamond', Georgia, serif", "body": "'Inter', sans-serif", "label": "Private Banking"},
+    {"id": "merriweather", "name": "Merriweather", "family": "Merriweather", "category": "Luxury Serif", "heading": "'Merriweather', Georgia, serif", "body": "'Inter', sans-serif", "label": "Institutional Press"},
+    {"id": "lora", "name": "Lora", "family": "Lora", "category": "Luxury Serif", "heading": "'Lora', Georgia, serif", "body": "'Inter', sans-serif", "label": "Contemporary Serif"},
+    {"id": "baskerville", "name": "Libre Baskerville", "family": "Libre Baskerville", "category": "Luxury Serif", "heading": "'Libre Baskerville', Georgia, serif", "body": "'Inter', sans-serif", "label": "Law & Chambers"},
+    {"id": "bodoni", "name": "Bodoni Moda", "family": "Bodoni Moda", "category": "Luxury Serif", "heading": "'Bodoni Moda', Georgia, serif", "body": "'Inter', sans-serif", "label": "High Fashion"},
+    {"id": "eb_garamond", "name": "EB Garamond", "family": "EB Garamond", "category": "Luxury Serif", "heading": "'EB Garamond', Georgia, serif", "body": "'Inter', sans-serif", "label": "Classical Heritage"},
+    {"id": "crimson_pro", "name": "Crimson Pro", "family": "Crimson Pro", "category": "Luxury Serif", "heading": "'Crimson Pro', Georgia, serif", "body": "'Inter', sans-serif", "label": "Academic Advisory"},
+    {"id": "dm_serif", "name": "DM Serif Display", "family": "DM Serif Display", "category": "Luxury Serif", "heading": "'DM Serif Display', Georgia, serif", "body": "'DM Sans', sans-serif", "label": "Bold Editorial"},
+    {"id": "prata", "name": "Prata", "family": "Prata", "category": "Luxury Serif", "heading": "'Prata', Georgia, serif", "body": "'Inter', sans-serif", "label": "Fine Jewellery"},
+    {"id": "marcellus", "name": "Marcellus", "family": "Marcellus", "category": "Luxury Serif", "heading": "'Marcellus', Georgia, serif", "body": "'Inter', sans-serif", "label": "Architectural Roman"},
+
+    # Bold Display & Industrial (10)
+    {"id": "oswald", "name": "Oswald", "family": "Oswald", "category": "Bold Display", "heading": "'Oswald', sans-serif", "body": "'Inter', sans-serif", "label": "Industrial Condensed"},
+    {"id": "bebas_neue", "name": "Bebas Neue", "family": "Bebas Neue", "category": "Bold Display", "heading": "'Bebas Neue', sans-serif", "body": "'Inter', sans-serif", "label": "Impact Headline"},
+    {"id": "anton", "name": "Anton", "family": "Anton", "category": "Bold Display", "heading": "'Anton', sans-serif", "body": "'Inter', sans-serif", "label": "Heavy Billboard"},
+    {"id": "archivo_black", "name": "Archivo Black", "family": "Archivo Black", "category": "Bold Display", "heading": "'Archivo Black', sans-serif", "body": "'Inter', sans-serif", "label": "Strong Geometric"},
+    {"id": "righteous", "name": "Righteous", "family": "Righteous", "category": "Bold Display", "heading": "'Righteous', sans-serif", "body": "'Inter', sans-serif", "label": "Modern Retro"},
+    {"id": "teko", "name": "Teko", "family": "Teko", "category": "Bold Display", "heading": "'Teko', sans-serif", "body": "'Inter', sans-serif", "label": "Tall Engineering"},
+    {"id": "barlow_cond", "name": "Barlow Condensed", "family": "Barlow Condensed", "category": "Bold Display", "heading": "'Barlow Condensed', sans-serif", "body": "'Inter', sans-serif", "label": "Logistics & Fleet"},
+    {"id": "fjalla_one", "name": "Fjalla One", "family": "Fjalla One", "category": "Bold Display", "heading": "'Fjalla One', sans-serif", "body": "'Inter', sans-serif", "label": "Sports & Energy"},
+    {"id": "russo_one", "name": "Russo One", "family": "Russo One", "category": "Bold Display", "heading": "'Russo One', sans-serif", "body": "'Inter', sans-serif", "label": "Power & Motors"},
+    {"id": "bungee", "name": "Bungee", "family": "Bungee", "category": "Bold Display", "heading": "'Bungee', sans-serif", "body": "'Inter', sans-serif", "label": "Signage Block"},
+
+    # Script & Signature (8)
+    {"id": "great_vibes", "name": "Great Vibes", "family": "Great Vibes", "category": "Script & Signature", "heading": "'Great Vibes', cursive", "body": "'Inter', sans-serif", "label": "Calligraphy Luxury"},
+    {"id": "pacifico", "name": "Pacifico", "family": "Pacifico", "category": "Script & Signature", "heading": "'Pacifico', cursive", "body": "'Inter', sans-serif", "label": "Artisan Hospitality"},
+    {"id": "dancing_script", "name": "Dancing Script", "family": "Dancing Script", "category": "Script & Signature", "heading": "'Dancing Script', cursive", "body": "'Inter', sans-serif", "label": "Boutique & Cafe"},
+    {"id": "satisfy", "name": "Satisfy", "family": "Satisfy", "category": "Script & Signature", "heading": "'Satisfy', cursive", "body": "'Inter', sans-serif", "label": "Timeless Brush"},
+    {"id": "allura", "name": "Allura", "family": "Allura", "category": "Script & Signature", "heading": "'Allura', cursive", "body": "'Inter', sans-serif", "label": "Formal Script"},
+    {"id": "alex_brush", "name": "Alex Brush", "family": "Alex Brush", "category": "Script & Signature", "heading": "'Alex Brush', cursive", "body": "'Inter', sans-serif", "label": "Signature Mark"},
+    {"id": "sacramento", "name": "Sacramento", "family": "Sacramento", "category": "Script & Signature", "heading": "'Sacramento', cursive", "body": "'Inter', sans-serif", "label": "Monoline Script"},
+    {"id": "kaushan", "name": "Kaushan Script", "family": "Kaushan Script", "category": "Script & Signature", "heading": "'Kaushan Script', cursive", "body": "'Inter', sans-serif", "label": "Expressive Craft"},
+
+    # Monospace & Cyber (6)
+    {"id": "jetbrains_mono", "name": "JetBrains Mono", "family": "JetBrains Mono", "category": "Monospace & Code", "heading": "'JetBrains Mono', monospace", "body": "'Inter', sans-serif", "label": "Developer & Cyber"},
+    {"id": "fira_code", "name": "Fira Code", "family": "Fira Code", "category": "Monospace & Code", "heading": "'Fira Code', monospace", "body": "'Inter', sans-serif", "label": "Systems & API"},
+    {"id": "space_mono", "name": "Space Mono", "family": "Space Mono", "category": "Monospace & Code", "heading": "'Space Mono', monospace", "body": "'Inter', sans-serif", "label": "Editorial Tech"},
+    {"id": "ibm_plex_mono", "name": "IBM Plex Mono", "family": "IBM Plex Mono", "category": "Monospace & Code", "heading": "'IBM Plex Mono', monospace", "body": "'Inter', sans-serif", "label": "Enterprise Data"},
+    {"id": "source_code_pro", "name": "Source Code Pro", "family": "Source Code Pro", "category": "Monospace & Code", "heading": "'Source Code Pro', monospace", "body": "'Inter', sans-serif", "label": "Clean Terminal"},
+    {"id": "share_tech_mono", "name": "Share Tech Mono", "family": "Share Tech Mono", "category": "Monospace & Code", "heading": "'Share Tech Mono', monospace", "body": "'Inter', sans-serif", "label": "Security & Ledger"},
+]
+
+
+def _build_google_fonts_urls() -> list[str]:
+    """Split all 60 Google Fonts cleanly into 2 compact Google Fonts v2 CSS2 URLs."""
+    chunk_size = 30
+    urls: list[str] = []
+    for i in range(0, len(FONT_PAIRINGS), chunk_size):
+        chunk = FONT_PAIRINGS[i : i + chunk_size]
+        parts = []
+        for f in chunk:
+            fam = f["family"].replace(" ", "+")
+            # Request standard + bold weights where supported cleanly (Google Fonts v2 serves nearest available weight)
+            if f["category"] in ("Script & Signature",) or f["id"] in (
+                "bebas_neue", "anton", "archivo_black", "righteous", "fjalla_one",
+                "russo_one", "bungee", "audiowide", "michroma", "prata", "marcellus",
+                "dm_serif", "share_tech_mono"
+            ):
+                parts.append(f"family={fam}")
+            else:
+                parts.append(f"family={fam}:wght@400;600;700")
+        urls.append("https://fonts.googleapis.com/css2?" + "&".join(parts) + "&display=swap")
+    return urls
+
+
+GOOGLE_FONTS_URLS: list[str] = _build_google_fonts_urls()
+GOOGLE_FONTS_URL: str = GOOGLE_FONTS_URLS[0]
+
+# 12 Changeable Logo Container Shapes (with auto-fit geometry hints)
+LOGO_SHAPES: list[dict[str, Any]] = [
+    {"id": "none", "name": "Open (No Shape)", "mode": "horizontal"},
+    {"id": "circle_ring", "name": "Circle Ring", "mode": "circle"},
+    {"id": "double_seal", "name": "Double Seal", "mode": "circle"},
+    {"id": "circle_solid", "name": "Solid Circle", "mode": "badge"},
+    {"id": "shield", "name": "Shield Crest", "mode": "crest"},
+    {"id": "hexagon", "name": "Hexagon", "mode": "crest"},
+    {"id": "octagon", "name": "Octagon", "mode": "crest"},
+    {"id": "diamond", "name": "Diamond", "mode": "crest"},
+    {"id": "squircle", "name": "Rounded Box", "mode": "crest"},
+    {"id": "pill", "name": "Pill Banner", "mode": "banner"},
+    {"id": "arch", "name": "Arch Crest", "mode": "crest"},
+    {"id": "ribbon_box", "name": "Executive Frame", "mode": "banner"},
 ]
 
 INDUSTRIES = [
@@ -449,12 +534,75 @@ def resolve_icon_template(icon_id: str, custom_icon_paths: str | None = None) ->
     return BRAND_ICONS[0]["paths"]
 
 
+def _render_shape_svg(shape_id: str, cx: float, cy: float, w: float, h: float, p: str, s: str, solid: bool = False) -> str:
+    """Render any of the 12 changeable logo container shapes cleanly around (cx, cy)."""
+    hw, hh = w / 2.0, h / 2.0
+    r = min(hw, hh)
+    x0, y0 = cx - hw, cy - hh
+    if shape_id == "circle_ring":
+        return f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="{p}" stroke-width="5"/>'
+    if shape_id == "double_seal":
+        return (
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="{p}" stroke-width="4.5"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r - 9:.1f}" fill="none" stroke="{s}" stroke-width="1.8" stroke-dasharray="4 3"/>'
+        )
+    if shape_id == "circle_solid":
+        return (
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="{p}"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r - 8:.1f}" fill="none" stroke="{s}" stroke-width="2"/>'
+        )
+    if shape_id == "shield":
+        return (
+            f'<path d="M{cx:.1f} {y0:.1f} L{cx + hw:.1f} {y0 + h * 0.18:.1f} V{y0 + h * 0.56:.1f} '
+            f'C{cx + hw:.1f} {y0 + h * 0.82:.1f} {cx + hw * 0.45:.1f} {y0 + h * 0.96:.1f} {cx:.1f} {y0 + h:.1f} '
+            f'C{cx - hw * 0.45:.1f} {y0 + h * 0.96:.1f} {cx - hw:.1f} {y0 + h * 0.82:.1f} {cx - hw:.1f} {y0 + h * 0.56:.1f} '
+            f'V{y0 + h * 0.18:.1f} Z" fill="none" stroke="{p}" stroke-width="4.5"/>'
+            f'<path d="M{cx:.1f} {y0 + 8:.1f} L{cx + hw - 8:.1f} {y0 + h * 0.21:.1f} V{y0 + h * 0.55:.1f} '
+            f'C{cx + hw - 8:.1f} {y0 + h * 0.78:.1f} {cx + hw * 0.4:.1f} {y0 + h * 0.91:.1f} {cx:.1f} {y0 + h - 8:.1f} '
+            f'C{cx - hw * 0.4:.1f} {y0 + h * 0.91:.1f} {cx - hw + 8:.1f} {y0 + h * 0.78:.1f} {cx - hw + 8:.1f} {y0 + h * 0.55:.1f} '
+            f'V{y0 + h * 0.21:.1f} Z" fill="none" stroke="{s}" stroke-width="1.6"/>'
+        )
+    if shape_id == "hexagon":
+        pts = f"{cx:.1f},{y0:.1f} {cx + hw:.1f},{cy - hh * 0.5:.1f} {cx + hw:.1f},{cy + hh * 0.5:.1f} {cx:.1f},{y0 + h:.1f} {cx - hw:.1f},{cy + hh * 0.5:.1f} {cx - hw:.1f},{cy - hh * 0.5:.1f}"
+        return f'<polygon points="{pts}" fill="none" stroke="{p}" stroke-width="4.5"/>'
+    if shape_id == "octagon":
+        dx, dy = w * 0.28, h * 0.28
+        pts = f"{x0 + dx:.1f},{y0:.1f} {x0 + w - dx:.1f},{y0:.1f} {x0 + w:.1f},{y0 + dy:.1f} {x0 + w:.1f},{y0 + h - dy:.1f} {x0 + w - dx:.1f},{y0 + h:.1f} {x0 + dx:.1f},{y0 + h:.1f} {x0:.1f},{y0 + h - dy:.1f} {x0:.1f},{y0 + dy:.1f}"
+        return f'<polygon points="{pts}" fill="none" stroke="{p}" stroke-width="4.5"/>'
+    if shape_id == "diamond":
+        pts = f"{cx:.1f},{y0:.1f} {cx + hw:.1f},{cy:.1f} {cx:.1f},{y0 + h:.1f} {cx - hw:.1f},{cy:.1f}"
+        return f'<polygon points="{pts}" fill="none" stroke="{p}" stroke-width="4.5"/>'
+    if shape_id == "squircle":
+        return (
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="28" fill="none" stroke="{p}" stroke-width="4.5"/>'
+            f'<rect x="{x0 + 8:.1f}" y="{y0 + 8:.1f}" width="{w - 16:.1f}" height="{h - 16:.1f}" rx="22" fill="none" stroke="{s}" stroke-width="1.5"/>'
+        )
+    if shape_id == "pill":
+        return (
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{hh:.1f}" fill="none" stroke="{p}" stroke-width="4.5"/>'
+            f'<rect x="{x0 + 7:.1f}" y="{y0 + 7:.1f}" width="{w - 14:.1f}" height="{h - 14:.1f}" rx="{max(4, hh - 7):.1f}" fill="none" stroke="{s}" stroke-width="1.5"/>'
+        )
+    if shape_id == "arch":
+        return (
+            f'<path d="M{x0:.1f} {y0 + h:.1f} V{y0 + hw:.1f} A{hw:.1f} {hw:.1f} 0 0 1 {x0 + w:.1f} {y0 + hw:.1f} V{y0 + h:.1f} Z" '
+            f'fill="none" stroke="{p}" stroke-width="4.5"/>'
+            f'<line x1="{x0 + 16:.1f}" y1="{y0 + h - 8:.1f}" x2="{x0 + w - 16:.1f}" y2="{y0 + h - 8:.1f}" stroke="{s}" stroke-width="3"/>'
+        )
+    if shape_id == "ribbon_box":
+        return (
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="6" fill="none" stroke="{p}" stroke-width="4"/>'
+            f'<rect x="{x0:.1f}" y="{y0 + h - 10:.1f}" width="{w:.1f}" height="10" fill="{s}"/>'
+        )
+    return ""
+
+
 def render_logo_svg(
     *,
     brand_name: str,
     tagline: str = "",
     icon_id: str = "shield_check",
     custom_icon_paths: str | None = None,
+    composition: dict[str, Any] | None = None,
     layout: str = "horizontal",
     primary_color: str = "#002769",
     secondary_color: str = "#02982e",
@@ -463,10 +611,7 @@ def render_logo_svg(
     letter_spacing: float = 1.5,
     mode: str = "primary",
 ) -> str:
-    """Render a crisp, standalone scalable SVG logo.
-
-    ``mode``: ``primary`` | ``mono_dark`` | ``mono_light`` | ``icon_only``
-    """
+    """Render a crisp, standalone scalable SVG logo (supporting interactive composition & 12 shapes)."""
     name = html.escape((brand_name or "TRUSTSEAL").strip())
     tag = html.escape((tagline or "").strip())
     p = sanitize_hex(primary_color, "#002769")
@@ -494,6 +639,83 @@ def render_logo_svg(
             f'<g transform="translate(12,12) scale(1.5)">{mark_inner}</g>'
             f'</svg>'
         )
+
+    # Interactive Free-Form Composition Mode (when user moved/resized items or chose a custom Shape)
+    if composition and isinstance(composition, dict) and composition.get("enabled"):
+        cw = float(composition.get("canvas_w") or 600)
+        ch = float(composition.get("canvas_h") or 360)
+        shape_id = str(composition.get("shape") or "none")
+        curved = bool(composition.get("curved_text", False))
+        upper = composition.get("uppercase", True)
+        title_txt = name.upper() if upper else name
+        tag_txt = tag.upper() if upper else tag
+
+        is_solid_badge = shape_id == "circle_solid" and mode == "primary"
+        if is_solid_badge:
+            mark_inner = raw_paths.replace("{primary}", "#ffffff").replace("{secondary}", s).replace("{contrast}", p)
+            txt_main = "#ffffff"
+            txt_sub = "rgba(255,255,255,0.84)"
+
+        fr = composition.get("frame") or {"x": cw / 2, "y": ch / 2, "w": 310, "h": 310}
+        ic = composition.get("icon") or {"x": cw / 2, "y": ch / 2 - 42, "size": 92, "rotate": 0, "visible": True}
+        ti = composition.get("title") or {"x": cw / 2, "y": ch / 2 + 44, "size": 30, "rotate": 0, "anchor": "middle", "visible": True}
+        tg = composition.get("tagline") or {"x": cw / 2, "y": ch / 2 + 74, "size": 13, "rotate": 0, "anchor": "middle", "visible": True}
+
+        parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {cw:.0f} {ch:.0f}" role="img" aria-label="{name}">']
+        if shape_id and shape_id != "none":
+            parts.append(_render_shape_svg(shape_id, float(fr.get("x", cw / 2)), float(fr.get("y", ch / 2)), float(fr.get("w", 300)), float(fr.get("h", 300)), icon_p, icon_s))
+        if ic.get("visible", True):
+            ix, iy = float(ic.get("x", cw / 2)), float(ic.get("y", ch / 2))
+            isz = max(20.0, float(ic.get("size", 90)))
+            irot = float(ic.get("rotate", 0))
+            sc = isz / 48.0
+            parts.append(
+                f'<g transform="translate({ix:.1f},{iy:.1f}) rotate({irot:.1f}) scale({sc:.3f}) translate(-24,-24)">{mark_inner}</g>'
+            )
+        if curved and shape_id in ("circle_ring", "double_seal", "circle_solid"):
+            fx, fy = float(fr.get("x", cw / 2)), float(fr.get("y", ch / 2))
+            rr = min(float(fr.get("w", 300)), float(fr.get("h", 300))) / 2.0 - 26.0
+            tfs = max(12.0, min(28.0, float(ti.get("size", 22))))
+            gfs = max(9.0, min(18.0, float(tg.get("size", 12))))
+            parts.append(
+                f'<defs>'
+                f'<path id="bsTopArc" d="M {fx - rr:.1f} {fy:.1f} A {rr:.1f} {rr:.1f} 0 0 1 {fx + rr:.1f} {fy:.1f}"/>'
+                f'<path id="bsBotArc" d="M {fx - rr - 6:.1f} {fy:.1f} A {rr + 6:.1f} {rr + 6:.1f} 0 0 0 {fx + rr + 6:.1f} {fy:.1f}"/>'
+                f'</defs>'
+            )
+            if ti.get("visible", True):
+                parts.append(
+                    f'<text font-family="{ff}" font-size="{tfs:.1f}" font-weight="800" letter-spacing="{float(letter_spacing):.1f}" fill="{txt_main}">'
+                    f'<textPath href="#bsTopArc" startOffset="50%" text-anchor="middle">{title_txt}</textPath></text>'
+                )
+            if tag_txt and tg.get("visible", True):
+                parts.append(
+                    f'<text font-family="{ff}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">'
+                    f'<textPath href="#bsBotArc" startOffset="50%" text-anchor="middle">{tag_txt}</textPath></text>'
+                )
+        else:
+            if ti.get("visible", True):
+                tx, ty = float(ti.get("x", cw / 2)), float(ti.get("y", ch / 2 + 44))
+                tfs = max(12.0, float(ti.get("size", 30)))
+                trot = float(ti.get("rotate", 0))
+                tanc = ti.get("anchor") or "middle"
+                tcol = sanitize_hex(ti.get("color") or "", txt_main) if (mode == "primary" and ti.get("color")) else txt_main
+                parts.append(
+                    f'<text x="{tx:.1f}" y="{ty:.1f}" text-anchor="{tanc}" transform="rotate({trot:.1f} {tx:.1f} {ty:.1f})" '
+                    f'font-family="{ff}" font-size="{tfs:.1f}" font-weight="800" letter-spacing="{float(letter_spacing):.1f}" fill="{tcol}">{title_txt}</text>'
+                )
+            if tag_txt and tg.get("visible", True):
+                gx, gy = float(tg.get("x", cw / 2)), float(tg.get("y", ch / 2 + 74))
+                gfs = max(9.0, float(tg.get("size", 13)))
+                grot = float(tg.get("rotate", 0))
+                ganc = tg.get("anchor") or "middle"
+                gcol = sanitize_hex(tg.get("color") or "", txt_sub) if (mode == "primary" and tg.get("color")) else txt_sub
+                parts.append(
+                    f'<text x="{gx:.1f}" y="{gy:.1f}" text-anchor="{ganc}" transform="rotate({grot:.1f} {gx:.1f} {gy:.1f})" '
+                    f'font-family="{ff}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{gcol}">{tag_txt}</text>'
+                )
+        parts.append("</svg>")
+        return "".join(parts)
 
     ls = f"{float(letter_spacing):.1f}"
     name_len = max(len(brand_name or "TRUSTSEAL"), 4)
@@ -564,6 +786,7 @@ def render_logo_variants(params: dict[str, Any]) -> dict[str, str]:
         tagline=params.get("tagline") or "",
         icon_id=params.get("icon_id") or "shield_check",
         custom_icon_paths=params.get("custom_icon_paths") or "",
+        composition=params.get("composition") if isinstance(params.get("composition"), dict) else None,
         layout=params.get("logo_layout") or "horizontal",
         primary_color=params.get("primary_color") or "#002769",
         secondary_color=params.get("secondary_color") or "#02982e",

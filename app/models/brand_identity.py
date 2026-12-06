@@ -36,6 +36,7 @@ class BrandIdentityKit(db.Model):
     icon_id = db.Column(db.String(48), nullable=False, default="shield_check")
     custom_icon_paths = db.Column(db.Text, nullable=True)
     logo_layout = db.Column(db.String(24), nullable=False, default="horizontal")
+    composition_json = db.Column(db.JSON, nullable=True)
     # horizontal | stacked | emblem | monogram | wordmark
     font_heading = db.Column(db.String(80), nullable=False, default="Inter")
     font_body = db.Column(db.String(80), nullable=False, default="Inter")
@@ -79,6 +80,7 @@ class BrandIdentityKit(db.Model):
             "icon_id": self.icon_id,
             "custom_icon_paths": self.custom_icon_paths or "",
             "logo_layout": self.logo_layout,
+            "composition": self.composition_json or {},
             "font_heading": self.font_heading,
             "font_body": self.font_body,
             "letter_spacing": self.letter_spacing,
@@ -117,10 +119,14 @@ def ensure_brand_studio_tables() -> None:
             BrandIdentityKit.__table__.create(eng, checkfirst=True)
         else:
             cols = {c["name"] for c in insp.get_columns(BrandIdentityKit.__tablename__)}
-            if "custom_icon_paths" not in cols:
-                with eng.begin() as conn:
+            with eng.begin() as conn:
+                if "custom_icon_paths" not in cols:
                     conn.execute(
                         db.text("ALTER TABLE brand_identity_kits ADD COLUMN IF NOT EXISTS custom_icon_paths TEXT")
+                    )
+                if "composition_json" not in cols:
+                    conn.execute(
+                        db.text("ALTER TABLE brand_identity_kits ADD COLUMN IF NOT EXISTS composition_json JSON")
                     )
         _SCHEMA_VERIFIED_ENGINES.add(eng_id)
     except Exception:

@@ -11,7 +11,9 @@ from app.services.brand_studio_engine import (
     BRAND_PALETTES,
     FONT_PAIRINGS,
     GOOGLE_FONTS_URL,
+    GOOGLE_FONTS_URLS,
     INDUSTRIES,
+    LOGO_SHAPES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     resolve_icon_template,
@@ -43,9 +45,11 @@ def studio_page():
         icons=BRAND_ICONS,
         total_icons=len(BRAND_ICONS) + catalog_total_count(),
         icon_sectors=ICON_SECTORS,
+        logo_shapes=LOGO_SHAPES,
         palettes=BRAND_PALETTES,
         fonts=FONT_PAIRINGS,
         google_fonts_url=GOOGLE_FONTS_URL,
+        google_fonts_urls=GOOGLE_FONTS_URLS,
         industries=INDUSTRIES,
         mockups=MOCKUP_CATALOG,
         saved_kits=kits,
@@ -66,7 +70,7 @@ def guidelines_print_page(kit_id: int):
         "stamps/brand_guidelines_print.html",
         kit=kit,
         guidelines=guidelines,
-        google_fonts_url=GOOGLE_FONTS_URL,
+        google_fonts_urls=GOOGLE_FONTS_URLS,
     )
 
 
@@ -85,6 +89,6 @@ def business_cards_print_page(kit_id: int):
         kit=kit,
         icons=BRAND_ICONS,
         resolved_icon_paths=resolved_icon_paths,
-        google_fonts_url=GOOGLE_FONTS_URL,
+        google_fonts_urls=GOOGLE_FONTS_URLS,
         current_user=current_user,
     )

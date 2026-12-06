@@ -23,6 +23,8 @@ from app.services.brand_studio_engine import (
     BRAND_PALETTES,
     FONT_PAIRINGS,
     GOOGLE_FONTS_URL,
+    GOOGLE_FONTS_URLS,
+    LOGO_SHAPES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     generate_logo_concepts,
@@ -64,9 +66,31 @@ def test_engine_catalog_and_color_math():
     assert catalog_total_count() >= 5400
     assert len(ICON_SECTORS) == 25
     assert len(BRAND_PALETTES) == 12
-    assert len(FONT_PAIRINGS) == 12
+    assert len(FONT_PAIRINGS) == 60
+    assert len(GOOGLE_FONTS_URLS) == 2
+    assert len(LOGO_SHAPES) == 12
     assert "fonts.googleapis.com" in GOOGLE_FONTS_URL
     assert len(MOCKUP_CATALOG) == 10
+
+    # Interactive shape + curved arc composition rendering
+    comp_v = render_logo_variants({
+        "brand_name": "Sovereign Vault",
+        "tagline": "Verified Trust",
+        "icon_id": "shield_check",
+        "composition": {
+            "enabled": True,
+            "canvas_w": 600,
+            "canvas_h": 360,
+            "shape": "double_seal",
+            "curved_text": True,
+            "frame": {"x": 300, "y": 180, "w": 306, "h": 306},
+            "icon": {"x": 300, "y": 180, "size": 100, "rotate": 0, "visible": True},
+            "title": {"x": 300, "y": 90, "size": 22, "rotate": 0, "anchor": "middle", "visible": True},
+            "tagline": {"x": 300, "y": 274, "size": 12, "rotate": 0, "anchor": "middle", "visible": True},
+        },
+    })
+    assert "<textPath" in comp_v["primary_svg"]
+    assert "SOVEREIGN VAULT" in comp_v["primary_svg"]
     assert hex_to_rgb("#002769") == (0, 39, 105)
     c, m, y, k = hex_to_cmyk("#002769")
     assert c == 100 and k > 50
@@ -146,7 +170,8 @@ def test_brand_studio_api_and_views_end_to_end(pg_app):
     cdata = cat.get_json()
     assert len(cdata["icons"]) == 24
     assert cdata["total_icons"] >= 5424
-    assert len(cdata["fonts"]) == 12
+    assert len(cdata["fonts"]) == 60
+    assert len(cdata["shapes"]) == 12
     assert len(cdata["mockups"]) == 10
 
     ico_search = client.get("/api/brand-studio/icons?sector=Finance+%26+Banking&page=1&per_page=30", headers=hdrs)

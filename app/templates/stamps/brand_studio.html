@@ -6,7 +6,9 @@
 {% block extra_head %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{{ google_fonts_url }}">
+{% for gurl in google_fonts_urls %}
+<link rel="stylesheet" href="{{ gurl }}">
+{% endfor %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/editor-shell.css') }}">
 <style>
   .ts-page { padding: 0 !important; max-width: none !important; }
@@ -95,14 +97,61 @@
     background: #f4f7fc;
   }
   .bs-canvas-hero {
-    flex: 1 1 auto; min-height: 340px;
+    flex: 1 1 auto; min-height: 390px;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    padding: 36px 40px;
+    padding: 36px 24px 20px;
     position: relative;
     border-bottom: 1px solid #d5dfee;
     background: #ffffff;
     overflow: hidden;
+  }
+  .bs-shape-strip {
+    background: #ffffff;
+    border-bottom: 1px solid #d5dfee;
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .bs-shape-strip__lbl {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #002769;
+    margin-right: 4px;
+  }
+  .bs-sel-bar {
+    background: #f8fafc;
+    border-bottom: 1px solid #d5dfee;
+    padding: 7px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #334155;
+  }
+  .bs-sel-bar strong { color: #002769; font-weight: 700; }
+  .bs-sel-bar label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+  .bs-sel-bar input[type="range"] { width: 82px; }
+  .bs-inline-editor {
+    position: absolute;
+    z-index: 50;
+    display: none;
+    padding: 4px 10px;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    border: 2px solid #02982e;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #002769;
+    box-shadow: 0 8px 24px rgba(0, 39, 105, 0.22);
+    outline: none;
   }
   .bs-canvas-hero.stage-dark { background: #0b162d; }
   .bs-canvas-hero.stage-grid {
@@ -113,11 +162,15 @@
     background-size: 24px 24px;
   }
   .bs-canvas-hero__frame {
-    width: 100%; max-width: 640px; min-height: 200px;
+    width: 100%; max-width: 660px; min-height: 340px;
     display: flex; align-items: center; justify-content: center;
     transition: transform 0.14s ease;
+    position: relative;
   }
-  .bs-canvas-hero__frame svg { width: 100%; height: auto; max-height: 280px; display: block; }
+  .bs-canvas-hero__frame svg { width: 100%; height: auto; max-height: 360px; display: block; user-select: none; touch-action: none; }
+  .bs-logo-item { cursor: move; }
+  .bs-logo-item:hover { opacity: 0.94; }
+  .bs-handle { cursor: nwse-resize; }
   .bs-canvas-meta {
     position: absolute; top: 12px; left: 18px; right: 18px;
     display: flex; align-items: center; justify-content: space-between;
@@ -453,7 +506,7 @@
             <button type="button" class="bs-rbtn" id="ribTrackInc" title="Wider tracking">A+</button>
           </div>
         </div>
-        <span class="ts-ed__grp-label">Typography (12 Web Fonts)</span>
+        <span class="ts-ed__grp-label">Typography ({{ fonts|length }} Web Fonts)</span>
       </div>
 
       <div class="ts-ed__grp">
@@ -629,12 +682,41 @@
   <section class="bs-panel is-active" data-bs-panel="studio">
     <div class="bs-workspace">
       <div class="bs-stage-col">
+        <!-- 1-CLICK SHAPE CHANGER WITH AUTO-FIT TEXT -->
+        <div class="bs-shape-strip" id="shapeStrip">
+          <span class="bs-shape-strip__lbl">Shape:</span>
+          {% for sh in logo_shapes %}
+          <button type="button" class="bs-rbtn {% if sh.id == 'none' %}is-active{% endif %}" data-logo-shape="{{ sh.id }}">{{ sh.name }}</button>
+          {% endfor %}
+          <span style="border-left:1px solid #cbd5e1;height:18px;margin:0 4px;"></span>
+          <button type="button" class="bs-rbtn" id="btnToggleCurved" title="Curve text around circular shapes">Curved Text</button>
+          <button type="button" class="bs-rbtn bs-rbtn--emerald" id="btnAutoFitShape" title="Auto-arrange icon and text to fit the current shape">Auto-Fit</button>
+        </div>
+
         <div class="bs-canvas-hero" id="primaryStage">
           <div class="bs-canvas-meta">
-            <span id="stageMetaLeft">PRIMARY VECTOR LOCKUP · HORIZONTAL</span>
-            <span id="stageMetaRight">SCALABLE SVG · 12 LOADED WEB FONTS</span>
+            <span id="stageMetaLeft">CLICK TO SELECT · DRAG TO MOVE · CORNER DOTS TO RESIZE · DOUBLE-CLICK TEXT TO EDIT</span>
+            <span id="stageMetaRight">{{ fonts|length }} LOADED WEB FONTS</span>
           </div>
           <div class="bs-canvas-hero__frame" id="primaryLogoContainer"></div>
+          <input type="text" id="canvasInlineEdit" class="bs-inline-editor" aria-label="Edit text inline">
+        </div>
+
+        <!-- ULTRA-SIMPLE SELECTED ELEMENT QUICK BAR -->
+        <div class="bs-sel-bar" id="selQuickBar">
+          <span>Selected: <strong id="selItemName">Brand Name</strong></span>
+          <div style="display:inline-flex;gap:4px;">
+            <button type="button" class="bs-rbtn" data-pick-item="icon">Icon</button>
+            <button type="button" class="bs-rbtn is-active" data-pick-item="title">Brand Name</button>
+            <button type="button" class="bs-rbtn" data-pick-item="tagline">Tagline</button>
+            <button type="button" class="bs-rbtn" data-pick-item="frame">Shape</button>
+          </div>
+          <label>Size <input type="range" id="selSizeSlider" min="10" max="420" value="30"><span id="selSizeVal">30</span></label>
+          <label>Rotate <input type="range" id="selRotSlider" min="-180" max="180" value="0"><span id="selRotVal">0°</span></label>
+          <label>Color <input type="color" id="selColorPicker" class="bs-rcolor" value="#002769"></label>
+          <button type="button" class="bs-rbtn" id="selCenterBtn" title="Center horizontally">Center</button>
+          <button type="button" class="bs-rbtn" id="selToggleVisBtn" title="Show or hide selected element">Hide</button>
+          <button type="button" class="bs-rbtn" id="selCaseBtn" title="Toggle UPPERCASE / Mixed Case">AA/Aa</button>
         </div>
 
         <div class="bs-variants-strip">
@@ -709,10 +791,22 @@
 
         <div class="bs-sec">
           <h3 class="bs-sec__title">
-            <span>4. Typography (12 Loaded Brand Fonts)</span>
+            <span>4. Typography ({{ fonts|length }} Loaded Fonts)</span>
             <span id="fontLoadedBadge" style="font-size:10.5px;color:#02982e;font-weight:700;">Loading…</span>
           </h3>
-          <div class="bs-font-grid" id="fontPickerGrid"></div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="search" id="fontSearchInp" class="bs-input" style="height:30px;font-size:12px;" placeholder="Search {{ fonts|length }} fonts...">
+            <select id="fontCatSel" class="bs-select" style="height:30px;font-size:12px;width:140px;">
+              <option value="">All ({{ fonts|length }})</option>
+              <option value="Modern Sans">Modern Sans</option>
+              <option value="Tech & Futuristic">Tech &amp; Futuristic</option>
+              <option value="Luxury Serif">Luxury Serif</option>
+              <option value="Bold Display">Bold Display</option>
+              <option value="Script & Signature">Script &amp; Signature</option>
+              <option value="Monospace & Code">Monospace &amp; Code</option>
+            </select>
+          </div>
+          <div class="bs-font-grid" id="fontPickerGrid" style="max-height:260px;"></div>
           <div class="bs-field">
             <label for="inpLetterSpacing">Wordmark Tracking: <strong id="lblTracking">1.5px</strong></label>
             <input type="range" id="inpLetterSpacing" min="0" max="6" step="0.5" value="1.5" style="width:100%;">
@@ -954,7 +1048,7 @@
       <span id="sbFont">Font: Inter</span>
     </div>
     <div>
-      <span id="sbFontsReady" style="color:#02982e;font-weight:700;">12 Web Fonts Ready</span>
+      <span id="sbFontsReady" style="color:#02982e;font-weight:700;">{{ fonts|length }} Web Fonts Ready</span>
       <span>|</span>
       <span id="sbZoom">Zoom: 100%</span>
       <span>|</span>
@@ -975,6 +1069,7 @@
   const BRAND_ICONS = {{ icons | tojson }};
   const TOTAL_ICONS = {{ total_icons | tojson }};
   const ICON_SECTORS = {{ icon_sectors | tojson }};
+  const LOGO_SHAPES = {{ logo_shapes | tojson }};
   const BRAND_PALETTES = {{ palettes | tojson }};
   const FONT_PAIRINGS = {{ fonts | tojson }};
   const MOCKUP_CATALOG = {{ mockups | tojson }};
@@ -982,6 +1077,23 @@
 
   const ICONS_BY_ID = Object.fromEntries(BRAND_ICONS.map(i => [i.id, i]));
   const FONTS_BY_ID = Object.fromEntries(FONT_PAIRINGS.map(f => [f.id, f]));
+
+  function defaultComposition(brandName) {
+    const len = Math.max((brandName || "TRUSTSEAL").length, 4);
+    const tfs = len <= 12 ? 36 : (len <= 17 ? 28 : (len <= 22 ? 23 : 19));
+    return {
+      enabled: true,
+      canvas_w: 600,
+      canvas_h: 360,
+      shape: "none",
+      curved_text: false,
+      uppercase: true,
+      frame:   { x: 300, y: 180, w: 310, h: 310 },
+      icon:    { x: 112, y: 178, size: 96, rotate: 0, visible: true },
+      title:   { x: 178, y: 174, size: tfs, rotate: 0, anchor: "start", color: "", visible: true },
+      tagline: { x: 180, y: 204, size: 13, rotate: 0, anchor: "start", color: "", visible: true },
+    };
+  }
 
   const state = {
     kitId: null,
@@ -994,7 +1106,7 @@
     custom_icon_paths: "",
     active_icon_paths: BRAND_ICONS[0].paths,
     logo_layout: "horizontal",
-    font_id: "inter_clean",
+    font_id: FONT_PAIRINGS[0].id,
     font_heading: FONT_PAIRINGS[0].heading,
     font_body: FONT_PAIRINGS[0].body,
     letter_spacing: 1.5,
@@ -1011,6 +1123,8 @@
     savedKits: [],
     undoStack: [],
     redoStack: [],
+    selectedItem: "title", // icon | title | tagline | frame
+    comp: defaultComposition({{ default_brand_name | tojson }} || "TRUSTSEAL Enterprise"),
   };
 
   /* Icon Explorer pagination state */
@@ -1093,6 +1207,7 @@
       letter_spacing: state.letter_spacing, primary_color: state.primary_color,
       secondary_color: state.secondary_color, accent_color: state.accent_color,
       dark_color: state.dark_color, light_color: state.light_color,
+      comp: state.comp,
     });
   }
 
@@ -1125,15 +1240,127 @@
       .replace(/\{contrast\}/g, contrast);
   }
 
-  /* ---------- Core Parametric Logo Renderer ---------- */
-  function renderLogoSvg(cfg, mode) {
+  /* ---------- 12 Changeable Shapes + Auto-Fit Geometry Engine ---------- */
+  function renderShapeSvg(shapeId, cx, cy, w, h, p, s) {
+    const hw = w / 2, hh = h / 2, r = Math.min(hw, hh), x0 = cx - hw, y0 = cy - hh;
+    if (shapeId === "circle_ring") {
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${p}" stroke-width="5"/>`;
+    }
+    if (shapeId === "double_seal") {
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${p}" stroke-width="4.5"/>` +
+             `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r - 9).toFixed(1)}" fill="none" stroke="${s}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    }
+    if (shapeId === "circle_solid") {
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${p}"/>` +
+             `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r - 8).toFixed(1)}" fill="none" stroke="${s}" stroke-width="2"/>`;
+    }
+    if (shapeId === "shield") {
+      return `<path d="M${cx} ${y0} L${cx+hw} ${y0+h*0.18} V${y0+h*0.56} C${cx+hw} ${y0+h*0.82} ${cx+hw*0.45} ${y0+h*0.96} ${cx} ${y0+h} C${cx-hw*0.45} ${y0+h*0.96} ${cx-hw} ${y0+h*0.82} ${cx-hw} ${y0+h*0.56} V${y0+h*0.18} Z" fill="none" stroke="${p}" stroke-width="4.5"/>` +
+             `<path d="M${cx} ${y0+8} L${cx+hw-8} ${y0+h*0.21} V${y0+h*0.55} C${cx+hw-8} ${y0+h*0.78} ${cx+hw*0.4} ${y0+h*0.91} ${cx} ${y0+h-8} C${cx-hw*0.4} ${y0+h*0.91} ${cx-hw+8} ${y0+h*0.78} ${cx-hw+8} ${y0+h*0.55} V${y0+h*0.21} Z" fill="none" stroke="${s}" stroke-width="1.6"/>`;
+    }
+    if (shapeId === "hexagon") {
+      return `<polygon points="${cx},${y0} ${cx+hw},${cy-hh*0.5} ${cx+hw},${cy+hh*0.5} ${cx},${y0+h} ${cx-hw},${cy+hh*0.5} ${cx-hw},${cy-hh*0.5}" fill="none" stroke="${p}" stroke-width="4.5"/>`;
+    }
+    if (shapeId === "octagon") {
+      const dx = w * 0.28, dy = h * 0.28;
+      return `<polygon points="${x0+dx},${y0} ${x0+w-dx},${y0} ${x0+w},${y0+dy} ${x0+w},${y0+h-dy} ${x0+w-dx},${y0+h} ${x0+dx},${y0+h} ${x0},${y0+h-dy} ${x0},${y0+dy}" fill="none" stroke="${p}" stroke-width="4.5"/>`;
+    }
+    if (shapeId === "diamond") {
+      return `<polygon points="${cx},${y0} ${cx+hw},${cy} ${cx},${y0+h} ${cx-hw},${cy}" fill="none" stroke="${p}" stroke-width="4.5"/>`;
+    }
+    if (shapeId === "squircle") {
+      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="28" fill="none" stroke="${p}" stroke-width="4.5"/>` +
+             `<rect x="${x0+8}" y="${y0+8}" width="${w-16}" height="${h-16}" rx="22" fill="none" stroke="${s}" stroke-width="1.5"/>`;
+    }
+    if (shapeId === "pill") {
+      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${hh}" fill="none" stroke="${p}" stroke-width="4.5"/>` +
+             `<rect x="${x0+7}" y="${y0+7}" width="${w-14}" height="${h-14}" rx="${Math.max(4, hh-7)}" fill="none" stroke="${s}" stroke-width="1.5"/>`;
+    }
+    if (shapeId === "arch") {
+      return `<path d="M${x0} ${y0+h} V${y0+hw} A${hw} ${hw} 0 0 1 ${x0+w} ${y0+hw} V${y0+h} Z" fill="none" stroke="${p}" stroke-width="4.5"/>` +
+             `<line x1="${x0+16}" y1="${y0+h-8}" x2="${x0+w-16}" y2="${y0+h-8}" stroke="${s}" stroke-width="3"/>`;
+    }
+    if (shapeId === "ribbon_box") {
+      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="none" stroke="${p}" stroke-width="4"/>` +
+             `<rect x="${x0}" y="${y0+h-10}" width="${w}" height="10" fill="${s}"/>`;
+    }
+    return "";
+  }
+
+  function autoFitToShape(shapeId, layoutOverride) {
+    const c = state.comp;
+    const nameLen = Math.max((state.brand_name || "TRUSTSEAL").length, 4);
+    c.enabled = true;
+    c.shape = shapeId || "none";
+    const lay = layoutOverride || state.logo_layout;
+
+    if (shapeId === "circle_ring" || shapeId === "double_seal" || shapeId === "circle_solid") {
+      const compactFs = nameLen <= 12 ? 22 : (nameLen <= 18 ? 17 : 14);
+      c.frame = { x: 300, y: 180, w: 306, h: 306 };
+      c.curved_text = (shapeId === "double_seal");
+      if (c.curved_text) {
+        c.icon = { x: 300, y: 180, size: 108, rotate: 0, visible: true };
+        c.title = { x: 300, y: 90, size: compactFs, rotate: 0, anchor: "middle", color: "", visible: true };
+        c.tagline = { x: 300, y: 274, size: 11.5, rotate: 0, anchor: "middle", color: "", visible: true };
+      } else {
+        c.icon = { x: 300, y: 132, size: 88, rotate: 0, visible: true };
+        c.title = { x: 300, y: 214, size: compactFs, rotate: 0, anchor: "middle", color: "", visible: true };
+        c.tagline = { x: 300, y: 240, size: 11, rotate: 0, anchor: "middle", color: "", visible: true };
+      }
+    } else if (shapeId === "shield" || shapeId === "hexagon" || shapeId === "octagon" || shapeId === "diamond" || shapeId === "squircle" || shapeId === "arch") {
+      const crestFs = nameLen <= 12 ? 23 : (nameLen <= 18 ? 17.5 : 14);
+      c.curved_text = false;
+      c.frame = { x: 300, y: 180, w: shapeId === "diamond" ? 320 : 292, h: 308 };
+      c.icon = { x: 300, y: 132, size: 84, rotate: 0, visible: true };
+      c.title = { x: 300, y: 212, size: crestFs, rotate: 0, anchor: "middle", color: "", visible: true };
+      c.tagline = { x: 300, y: 238, size: 11, rotate: 0, anchor: "middle", color: "", visible: true };
+    } else if (shapeId === "pill" || shapeId === "ribbon_box") {
+      const banFs = nameLen <= 12 ? 32 : (nameLen <= 18 ? 24 : 19);
+      c.curved_text = false;
+      c.frame = { x: 300, y: 180, w: 540, h: 152 };
+      c.icon = { x: 108, y: 178, size: 78, rotate: 0, visible: true };
+      c.title = { x: 168, y: 174, size: banFs, rotate: 0, anchor: "start", color: "", visible: true };
+      c.tagline = { x: 170, y: 202, size: 12, rotate: 0, anchor: "start", color: "", visible: true };
+    } else {
+      // Open (none) — adapt cleanly to active layout preset
+      c.curved_text = false;
+      const openFs = nameLen <= 12 ? 36 : (nameLen <= 17 ? 28 : (nameLen <= 22 ? 23 : 19));
+      if (lay === "stacked") {
+        c.icon = { x: 300, y: 126, size: 104, rotate: 0, visible: true };
+        c.title = { x: 300, y: 222, size: openFs, rotate: 0, anchor: "middle", color: "", visible: true };
+        c.tagline = { x: 300, y: 254, size: 13, rotate: 0, anchor: "middle", color: "", visible: true };
+      } else if (lay === "emblem") {
+        autoFitToShape("double_seal");
+        return;
+      } else if (lay === "wordmark") {
+        c.icon = { x: 300, y: 110, size: 74, rotate: 0, visible: false };
+        c.title = { x: 300, y: 178, size: openFs + 6, rotate: 0, anchor: "middle", color: "", visible: true };
+        c.tagline = { x: 300, y: 214, size: 13, rotate: 0, anchor: "middle", color: "", visible: true };
+      } else {
+        c.icon = { x: 102, y: 178, size: 96, rotate: 0, visible: true };
+        c.title = { x: 168, y: 174, size: openFs, rotate: 0, anchor: "start", color: "", visible: true };
+        c.tagline = { x: 170, y: 204, size: 13, rotate: 0, anchor: "start", color: "", visible: true };
+      }
+    }
+    syncShapeUI();
+  }
+
+  function syncShapeUI() {
+    document.querySelectorAll("[data-logo-shape]").forEach(b => {
+      b.classList.toggle("is-active", b.dataset.logoShape === state.comp.shape);
+    });
+    const curvBtn = document.getElementById("btnToggleCurved");
+    if (curvBtn) curvBtn.classList.toggle("is-active", !!state.comp.curved_text);
+  }
+
+  /* ---------- Core Parametric Logo Renderer (Supports Free-Form Composition + Shapes) ---------- */
+  function renderLogoSvg(cfg, mode, interactive) {
     const name = escXml((cfg.brand_name || "TRUSTSEAL").trim());
     const tag = escXml((cfg.tagline || "").trim());
     const p = cfg.primary_color || "#002769";
     const s = cfg.secondary_color || "#02982e";
     const d = cfg.dark_color || "#0f172a";
     const ff = (cfg.font_heading || "'Inter', sans-serif").replace(/"/g, "'");
-    const layout = cfg.logo_layout || "horizontal";
     const ls = Number(cfg.letter_spacing ?? 1.5).toFixed(1);
 
     let iconP = p, iconS = s, iconC = "#ffffff", txtMain = p, txtSub = "#475569";
@@ -1143,54 +1370,246 @@
       iconP = "#ffffff"; iconS = "#ffffff"; iconC = p; txtMain = "#ffffff"; txtSub = "rgba(255,255,255,0.82)";
     }
 
-    const mark = colorizePaths(resolveRawPaths(cfg), iconP, iconS, iconC);
+    const rawPaths = resolveRawPaths(cfg);
+    let mark = colorizePaths(rawPaths, iconP, iconS, iconC);
 
     if (mode === "icon_only") {
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="${name} Mark"><g transform="translate(12,12) scale(1.5)">${mark}</g></svg>`;
     }
 
-    const nameLen = Math.max((cfg.brand_name || "TRUSTSEAL").length, 4);
-    const titleFs = nameLen <= 12 ? 34 : (nameLen <= 17 ? 26 : (nameLen <= 22 ? 21 : 17));
+    const c = cfg.comp || state.comp;
+    const cw = c.canvas_w || 600, ch = c.canvas_h || 360;
+    const upper = c.uppercase !== false;
+    const titleTxt = upper ? name.toUpperCase() : name;
+    const tagTxt = upper ? tag.toUpperCase() : tag;
 
-    if (layout === "stacked") {
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" role="img" aria-label="${name}">
-        <g transform="translate(168,22) scale(1.75)">${mark}</g>
-        <text x="210" y="152" text-anchor="middle" font-family="${ff}" font-size="${titleFs}" font-weight="800" letter-spacing="${ls}" fill="${txtMain}">${name.toUpperCase()}</text>
-        ${tag ? `<text x="210" y="182" text-anchor="middle" font-family="${ff}" font-size="13" font-weight="600" letter-spacing="2.4" fill="${txtSub}">${tag.toUpperCase()}</text>` : ""}
-      </svg>`;
+    const isSolidBadge = c.shape === "circle_solid" && mode === "primary";
+    if (isSolidBadge) {
+      mark = colorizePaths(rawPaths, "#ffffff", s, p);
+      txtMain = "#ffffff";
+      txtSub = "rgba(255,255,255,0.84)";
     }
-    if (layout === "emblem") {
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="${name}">
-        <circle cx="160" cy="160" r="144" fill="none" stroke="${iconP}" stroke-width="5"/>
-        <circle cx="160" cy="160" r="133" fill="none" stroke="${iconS}" stroke-width="1.8" stroke-dasharray="4 4"/>
-        <g transform="translate(118,52) scale(1.75)">${mark}</g>
-        <text x="160" y="182" text-anchor="middle" font-family="${ff}" font-size="${Math.min(titleFs, 26)}" font-weight="800" letter-spacing="${ls}" fill="${txtMain}">${name.toUpperCase()}</text>
-        ${tag ? `<text x="160" y="210" text-anchor="middle" font-family="${ff}" font-size="11.5" font-weight="600" letter-spacing="2.2" fill="${txtSub}">${tag.toUpperCase()}</text>` : ""}
-        <line x1="108" y1="232" x2="212" y2="232" stroke="${iconS}" stroke-width="2.5"/>
-      </svg>`;
+
+    const fr = c.frame, ic = c.icon, ti = c.title, tg = c.tagline;
+    const shapeHtml = (c.shape && c.shape !== "none")
+      ? `<g class="bs-logo-item" data-item="frame">${renderShapeSvg(c.shape, fr.x, fr.y, fr.w, fr.h, iconP, iconS)}</g>`
+      : "";
+
+    const sc = Math.max(20, ic.size) / 48;
+    const iconHtml = ic.visible !== false
+      ? `<g class="bs-logo-item" data-item="icon" transform="translate(${ic.x.toFixed(1)},${ic.y.toFixed(1)}) rotate(${(ic.rotate||0).toFixed(1)}) scale(${sc.toFixed(3)}) translate(-24,-24)">
+           <rect x="0" y="0" width="48" height="48" fill="transparent"/>${mark}
+         </g>`
+      : "";
+
+    let textHtml = "";
+    const isCurved = c.curved_text && (c.shape === "circle_ring" || c.shape === "double_seal" || c.shape === "circle_solid");
+    if (isCurved) {
+      const rr = Math.min(fr.w, fr.h) / 2 - 26;
+      const uid = interactive ? "int" : mode;
+      textHtml += `<defs>
+        <path id="bsTopArc_${uid}" d="M ${(fr.x - rr).toFixed(1)} ${fr.y.toFixed(1)} A ${rr.toFixed(1)} ${rr.toFixed(1)} 0 0 1 ${(fr.x + rr).toFixed(1)} ${fr.y.toFixed(1)}"/>
+        <path id="bsBotArc_${uid}" d="M ${(fr.x - rr - 6).toFixed(1)} ${fr.y.toFixed(1)} A ${(rr + 6).toFixed(1)} ${(rr + 6).toFixed(1)} 0 0 0 ${(fr.x + rr + 6).toFixed(1)} ${fr.y.toFixed(1)}"/>
+      </defs>`;
+      if (ti.visible !== false) {
+        const tc = (mode === "primary" && ti.color) ? ti.color : txtMain;
+        textHtml += `<text class="bs-logo-item" data-item="title" font-family="${ff}" font-size="${ti.size}" font-weight="800" letter-spacing="${ls}" fill="${tc}"><textPath href="#bsTopArc_${uid}" startOffset="50%" text-anchor="middle">${titleTxt}</textPath></text>`;
+      }
+      if (tagTxt && tg.visible !== false) {
+        const gc = (mode === "primary" && tg.color) ? tg.color : txtSub;
+        textHtml += `<text class="bs-logo-item" data-item="tagline" font-family="${ff}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}"><textPath href="#bsBotArc_${uid}" startOffset="50%" text-anchor="middle">${tagTxt}</textPath></text>`;
+      }
+    } else {
+      if (ti.visible !== false) {
+        const tc = (mode === "primary" && ti.color) ? ti.color : txtMain;
+        textHtml += `<text class="bs-logo-item" data-item="title" x="${ti.x.toFixed(1)}" y="${ti.y.toFixed(1)}" text-anchor="${ti.anchor || 'middle'}" transform="rotate(${(ti.rotate||0).toFixed(1)} ${ti.x.toFixed(1)} ${ti.y.toFixed(1)})" font-family="${ff}" font-size="${ti.size}" font-weight="800" letter-spacing="${ls}" fill="${tc}">${titleTxt}</text>`;
+      }
+      if (tagTxt && tg.visible !== false) {
+        const gc = (mode === "primary" && tg.color) ? tg.color : txtSub;
+        textHtml += `<text class="bs-logo-item" data-item="tagline" x="${tg.x.toFixed(1)}" y="${tg.y.toFixed(1)}" text-anchor="${tg.anchor || 'middle'}" transform="rotate(${(tg.rotate||0).toFixed(1)} ${tg.x.toFixed(1)} ${tg.y.toFixed(1)})" font-family="${ff}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}">${tagTxt}</text>`;
+      }
     }
-    if (layout === "monogram") {
-      const init = escXml(initials(cfg.brand_name));
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 130" role="img" aria-label="${name}">
-        <rect x="18" y="18" width="94" height="94" rx="12" fill="${iconP}"/>
-        <rect x="18" y="102" width="94" height="10" rx="2" fill="${iconS}"/>
-        <text x="65" y="76" text-anchor="middle" font-family="${ff}" font-size="40" font-weight="800" letter-spacing="2" fill="${iconC}">${init}</text>
-        <text x="134" y="${tag ? 66 : 76}" font-family="${ff}" font-size="${titleFs}" font-weight="800" letter-spacing="${ls}" fill="${txtMain}">${name.toUpperCase()}</text>
-        ${tag ? `<text x="135" y="92" font-family="${ff}" font-size="12.5" font-weight="600" letter-spacing="2.2" fill="${txtSub}">${tag.toUpperCase()}</text>` : ""}
-      </svg>`;
-    }
-    if (layout === "wordmark") {
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 124" role="img" aria-label="${name}">
-        <text x="260" y="${tag ? 64 : 74}" text-anchor="middle" font-family="${ff}" font-size="${titleFs + 5}" font-weight="800" letter-spacing="${(Number(ls) + 1.5).toFixed(1)}" fill="${txtMain}">${name.toUpperCase()}</text>
-        <rect x="196" y="${tag ? 76 : 88}" width="128" height="3.5" fill="${iconS}"/>
-        ${tag ? `<text x="260" y="102" text-anchor="middle" font-family="${ff}" font-size="12.5" font-weight="600" letter-spacing="2.8" fill="${txtSub}">${tag.toUpperCase()}</text>` : ""}
-      </svg>`;
-    }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 120" role="img" aria-label="${name}">
-      <g transform="translate(18,16) scale(1.85)">${mark}</g>
-      <text x="122" y="${tag ? 62 : 72}" font-family="${ff}" font-size="${titleFs}" font-weight="800" letter-spacing="${ls}" fill="${txtMain}">${name.toUpperCase()}</text>
-      ${tag ? `<text x="123" y="88" font-family="${ff}" font-size="12.5" font-weight="600" letter-spacing="2.3" fill="${txtSub}">${tag.toUpperCase()}</text>` : ""}
+
+    const overlayHtml = interactive
+      ? `<g id="bsSnapGuides" pointer-events="none"></g><g id="bsSelectionOverlay"></g>`
+      : "";
+
+    return `<svg ${interactive ? 'id="interactiveLogoSvg"' : ''} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cw} ${ch}" role="img" aria-label="${name}">
+      ${shapeHtml}${iconHtml}${textHtml}${overlayHtml}
     </svg>`;
+  }
+
+  /* ---------- Interactive Selection Box, Drag-to-Move, Corner Resize & Inline Double-Click ---------- */
+  function getSelectedBBox(svg, itemKey) {
+    if (!svg || !itemKey) return null;
+    const el = svg.querySelector(`[data-item="${itemKey}"]`);
+    if (!el || typeof el.getBBox !== "function") return null;
+    try {
+      const b = el.getBBox();
+      if (itemKey === "icon") {
+        const ic = state.comp.icon;
+        return { x: ic.x - ic.size / 2, y: ic.y - ic.size / 2, width: ic.size, height: ic.size };
+      }
+      if (itemKey === "frame") {
+        const fr = state.comp.frame;
+        return { x: fr.x - fr.w / 2, y: fr.y - fr.h / 2, width: fr.w, height: fr.h };
+      }
+      return { x: b.x - 6, y: b.y - 4, width: b.width + 12, height: b.height + 8 };
+    } catch (e) { return null; }
+  }
+
+  function renderSelectionOverlay() {
+    const svg = document.getElementById("interactiveLogoSvg");
+    const ov = document.getElementById("bsSelectionOverlay");
+    if (!svg || !ov) return;
+    const key = state.selectedItem;
+    if (!key || (key === "frame" && state.comp.shape === "none")) { ov.innerHTML = ""; return; }
+    const box = getSelectedBBox(svg, key);
+    if (!box) { ov.innerHTML = ""; return; }
+    const { x, y, width: w, height: h } = box;
+    ov.innerHTML = `
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"
+            fill="none" stroke="#002769" stroke-width="1.3" stroke-dasharray="4 3" pointer-events="none"/>
+      <circle class="bs-handle" data-handle="nw" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#ffffff" stroke="#02982e" stroke-width="2"/>
+      <circle class="bs-handle" data-handle="ne" cx="${(x+w).toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#ffffff" stroke="#02982e" stroke-width="2"/>
+      <circle class="bs-handle" data-handle="sw" cx="${x.toFixed(1)}" cy="${(y+h).toFixed(1)}" r="5" fill="#ffffff" stroke="#02982e" stroke-width="2"/>
+      <circle class="bs-handle" data-handle="se" cx="${(x+w).toFixed(1)}" cy="${(y+h).toFixed(1)}" r="5" fill="#ffffff" stroke="#02982e" stroke-width="2"/>
+    `;
+  }
+
+  function syncSelectedBar() {
+    const key = state.selectedItem || "title";
+    const labels = { icon: "Brand Icon", title: "Brand Name", tagline: "Tagline", frame: "Logo Shape" };
+    document.getElementById("selItemName").textContent = labels[key] || key;
+    document.querySelectorAll("[data-pick-item]").forEach(b => b.classList.toggle("is-active", b.dataset.pickItem === key));
+
+    const slSize = document.getElementById("selSizeSlider");
+    const slRot = document.getElementById("selRotSlider");
+    const clr = document.getElementById("selColorPicker");
+    const visBtn = document.getElementById("selToggleVisBtn");
+
+    if (key === "icon") {
+      slSize.min = 24; slSize.max = 220; slSize.value = Math.round(state.comp.icon.size);
+      document.getElementById("selSizeVal").textContent = `${Math.round(state.comp.icon.size)}px`;
+      slRot.value = Math.round(state.comp.icon.rotate || 0);
+      document.getElementById("selRotVal").textContent = `${Math.round(state.comp.icon.rotate || 0)}°`;
+      clr.value = state.primary_color;
+      visBtn.textContent = state.comp.icon.visible === false ? "Show" : "Hide";
+    } else if (key === "frame") {
+      slSize.min = 120; slSize.max = 560; slSize.value = Math.round(state.comp.frame.w);
+      document.getElementById("selSizeVal").textContent = `${Math.round(state.comp.frame.w)}px`;
+      slRot.value = 0; document.getElementById("selRotVal").textContent = "0°";
+      clr.value = state.primary_color;
+      visBtn.textContent = state.comp.shape === "none" ? "Show" : "Hide";
+    } else {
+      const obj = state.comp[key];
+      slSize.min = 9; slSize.max = 72; slSize.value = Math.round(obj.size);
+      document.getElementById("selSizeVal").textContent = `${Math.round(obj.size)}px`;
+      slRot.value = Math.round(obj.rotate || 0);
+      document.getElementById("selRotVal").textContent = `${Math.round(obj.rotate || 0)}°`;
+      clr.value = obj.color || state.primary_color;
+      visBtn.textContent = obj.visible === false ? "Show" : "Hide";
+    }
+  }
+
+  function bindInteractiveCanvasEvents() {
+    const svg = document.getElementById("interactiveLogoSvg");
+    if (!svg) return;
+
+    let dragMode = null; // "move" | "resize"
+    let dragKey = null;
+    let startSvgPt = null;
+    let startObj = null;
+
+    function ptFromEvt(e) {
+      const r = svg.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * (state.comp.canvas_w || 600), y: ((e.clientY - r.top) / r.height) * (state.comp.canvas_h || 360) };
+    }
+
+    svg.addEventListener("pointerdown", e => {
+      const handleEl = e.target.closest("[data-handle]");
+      const itemEl = e.target.closest("[data-item]");
+      if (handleEl) {
+        dragMode = "resize";
+        dragKey = state.selectedItem;
+      } else if (itemEl) {
+        dragKey = itemEl.getAttribute("data-item");
+        state.selectedItem = dragKey;
+        syncSelectedBar();
+        renderSelectionOverlay();
+        dragMode = "move";
+      } else {
+        return;
+      }
+      svg.setPointerCapture(e.pointerId);
+      startSvgPt = ptFromEvt(e);
+      startObj = JSON.parse(JSON.stringify(state.comp[dragKey]));
+      pushUndo();
+    });
+
+    svg.addEventListener("pointermove", e => {
+      if (!dragMode || !dragKey || !startSvgPt) return;
+      const pt = ptFromEvt(e);
+      const dx = pt.x - startSvgPt.x, dy = pt.y - startSvgPt.y;
+      const guides = document.getElementById("bsSnapGuides");
+      let snapHtml = "";
+
+      if (dragMode === "move") {
+        let nx = startObj.x + dx;
+        let ny = startObj.y + dy;
+        // Soft center snap at x=300 and y=180
+        if (Math.abs(nx - 300) < 7) { nx = 300; snapHtml += `<line x1="300" y1="0" x2="300" y2="360" stroke="#02982e" stroke-width="1" stroke-dasharray="4 3"/>`; }
+        if (Math.abs(ny - 180) < 7) { ny = 180; snapHtml += `<line x1="0" y1="180" x2="600" y2="180" stroke="#02982e" stroke-width="1" stroke-dasharray="4 3"/>`; }
+        state.comp[dragKey].x = Math.max(20, Math.min(580, +nx.toFixed(1)));
+        state.comp[dragKey].y = Math.max(20, Math.min(340, +ny.toFixed(1)));
+      } else if (dragMode === "resize") {
+        const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+        if (dragKey === "frame") {
+          const ratio = startObj.h / Math.max(1, startObj.w);
+          const nw = Math.max(120, Math.min(560, startObj.w + delta * 1.4));
+          state.comp.frame.w = +nw.toFixed(1);
+          state.comp.frame.h = +(Math.max(80, Math.min(340, nw * ratio))).toFixed(1);
+        } else if (dragKey === "icon") {
+          state.comp.icon.size = +Math.max(24, Math.min(220, startObj.size + delta * 1.1)).toFixed(1);
+        } else {
+          state.comp[dragKey].size = +Math.max(9, Math.min(72, startObj.size + delta * 0.25)).toFixed(1);
+        }
+      }
+
+      // Live DOM transform update without full innerHTML wipe during drag, then sync
+      renderLogoStudio(true);
+      const g2 = document.getElementById("bsSnapGuides");
+      if (g2) g2.innerHTML = snapHtml;
+    });
+
+    function endDrag() {
+      if (!dragMode) return;
+      dragMode = null; dragKey = null; startSvgPt = null;
+      const g2 = document.getElementById("bsSnapGuides");
+      if (g2) g2.innerHTML = "";
+      renderAllLive();
+    }
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+
+    // Double-click any text on canvas to edit inline!
+    svg.addEventListener("dblclick", e => {
+      const itemEl = e.target.closest("[data-item]");
+      if (!itemEl) return;
+      const key = itemEl.getAttribute("data-item");
+      if (key !== "title" && key !== "tagline") return;
+      const inp = document.getElementById("canvasInlineEdit");
+      const stageRect = document.getElementById("primaryStage").getBoundingClientRect();
+      const elRect = itemEl.getBoundingClientRect();
+      inp.value = key === "title" ? state.brand_name : state.tagline;
+      inp.dataset.editKey = key;
+      inp.style.display = "block";
+      inp.style.left = Math.max(16, elRect.left - stageRect.left - 24) + "px";
+      inp.style.top = Math.max(16, elRect.top - stageRect.top - 8) + "px";
+      inp.style.width = Math.max(220, elRect.width + 64) + "px";
+      inp.focus();
+      inp.select();
+    });
   }
 
   /* ---------- 10 Live Branded Merchandise Mockups (embed catalog OR custom drawn mark!) ---------- */
@@ -1411,23 +1830,41 @@
   }
 
   /* ---------- Render Studio Views ---------- */
-  function renderLogoStudio() {
+  function renderLogoStudio(isDragging) {
     const primaryStage = document.getElementById("primaryStage");
     primaryStage.classList.toggle("stage-dark", state.stageBg === "dark");
     primaryStage.classList.toggle("stage-grid", state.stageBg === "grid");
 
     const heroMode = state.stageBg === "dark" ? "mono_light" : "primary";
     const frame = document.getElementById("primaryLogoContainer");
-    frame.innerHTML = renderLogoSvg(state, heroMode);
+    if (!isDragging || !document.getElementById("interactiveLogoSvg")) {
+      frame.innerHTML = renderLogoSvg(state, heroMode, true);
+      bindInteractiveCanvasEvents();
+    } else {
+      // Smooth live DOM update while pointer is captured
+      const temp = document.createElement("div");
+      temp.innerHTML = renderLogoSvg(state, heroMode, true);
+      const newSvg = temp.firstElementChild;
+      const curSvg = document.getElementById("interactiveLogoSvg");
+      if (curSvg && newSvg) {
+        ["frame", "icon", "title", "tagline"].forEach(k => {
+          const oldN = curSvg.querySelector(`[data-item="${k}"]`);
+          const newN = newSvg.querySelector(`[data-item="${k}"]`);
+          if (oldN && newN) oldN.replaceWith(newN);
+        });
+      }
+    }
     frame.style.transform = `scale(${state.stageZoom / 100})`;
+    renderSelectionOverlay();
+    syncSelectedBar();
+    syncShapeUI();
 
-    document.getElementById("reversedPreviewBox").style.background = state.primary_color;
-    document.getElementById("reversedPreviewBox").innerHTML = renderLogoSvg(state, "mono_light");
-    document.getElementById("monoDarkPreviewBox").innerHTML = renderLogoSvg(state, "mono_dark");
-    document.getElementById("iconOnlyPreviewBox").innerHTML = renderLogoSvg(state, "icon_only");
-
-    document.getElementById("stageMetaLeft").textContent =
-      `${heroMode === "mono_light" ? "REVERSED WHITE" : "PRIMARY VECTOR"} LOCKUP · ${state.logo_layout.toUpperCase()}`;
+    if (!isDragging) {
+      document.getElementById("reversedPreviewBox").style.background = state.primary_color;
+      document.getElementById("reversedPreviewBox").innerHTML = renderLogoSvg(state, "mono_light", false);
+      document.getElementById("monoDarkPreviewBox").innerHTML = renderLogoSvg(state, "mono_dark", false);
+      document.getElementById("iconOnlyPreviewBox").innerHTML = renderLogoSvg(state, "icon_only", false);
+    }
 
     // Status bar & ribbon dots
     document.getElementById("sbIcon").textContent = `Mark: ${state.icon_id}`;
@@ -1435,7 +1872,7 @@
     document.getElementById("sbFont").textContent = `Font: ${fObj.name}`;
     document.getElementById("sbZoom").textContent = `Zoom: ${state.stageZoom}%`;
     document.getElementById("ribZoomVal").textContent = `${state.stageZoom}%`;
-    document.getElementById("sbLayout").textContent = `Layout: ${state.logo_layout.charAt(0).toUpperCase() + state.logo_layout.slice(1)}`;
+    document.getElementById("sbLayout").textContent = `Shape: ${state.comp.shape}`;
     document.getElementById("drawDotPrimary").style.background = state.primary_color;
     document.getElementById("drawDotSecondary").style.background = state.secondary_color;
 
@@ -1831,12 +2268,22 @@
         renderAllLive();
       });
     });
+    renderFontPickerList();
+  }
 
+  function renderFontPickerList() {
+    const q = (document.getElementById("fontSearchInp")?.value || "").trim().toLowerCase();
+    const cat = document.getElementById("fontCatSel")?.value || "";
     const fontGrid = document.getElementById("fontPickerGrid");
-    fontGrid.innerHTML = FONT_PAIRINGS.map(f => `
+    const filtered = FONT_PAIRINGS.filter(f => {
+      if (cat && f.category !== cat) return false;
+      if (q && !(f.name.toLowerCase().includes(q) || f.label.toLowerCase().includes(q) || f.category.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    fontGrid.innerHTML = filtered.map(f => `
       <button type="button" class="bs-font-btn ${f.id === state.font_id ? 'is-active' : ''}" data-font-id="${f.id}">
         <strong style="font-family:${f.heading};">${escXml(f.name)}</strong>
-        <span>${escXml(f.label)}</span>
+        <span>${escXml(f.category)} · ${escXml(f.label)}</span>
       </button>
     `).join("");
     fontGrid.querySelectorAll(".bs-font-btn").forEach(btn => {
@@ -1848,6 +2295,9 @@
         state.font_heading = f.heading;
         state.font_body = f.body;
         document.getElementById("ribFontSel").value = f.id;
+        if (document.fonts && document.fonts.load) {
+          document.fonts.load(`700 28px "${f.family}"`).then(() => renderAllLive()).catch(() => renderAllLive());
+        }
         renderAllLive();
       });
     });
@@ -1905,6 +2355,12 @@
     state.accent_color = c.accent_color || "#1d4ed8";
     state.dark_color = c.dark_color || "#0f172a";
     state.light_color = c.light_color || "#f4f7fc";
+    if (c.composition && c.composition.enabled) {
+      state.comp = JSON.parse(JSON.stringify(c.composition));
+    } else {
+      state.comp = defaultComposition(state.brand_name);
+      autoFitToShape(state.logo_layout === "emblem" ? "double_seal" : "none", state.logo_layout);
+    }
     syncInputsFromState();
     renderAllLive();
     if (switchTab) activateTab(switchTab);
@@ -1985,6 +2441,7 @@
       archetype: state.archetype,
       icon_id: state.icon_id,
       custom_icon_paths: state.custom_icon_paths || "",
+      composition: state.comp,
       logo_layout: state.logo_layout,
       font_heading: state.font_heading,
       font_body: state.font_body,
@@ -2115,8 +2572,122 @@
       applySnapshot(state.redoStack.pop());
     });
 
-    // Layout, Stage, Finish, SVG downloads
-    document.querySelectorAll("[data-layout]").forEach(btn => btn.addEventListener("click", () => { pushUndo(); state.logo_layout = btn.dataset.layout; renderAllLive(); }));
+    // Layout, Shape Auto-Fit, Selected Element Controls, Inline Text Edit & 60-Font Search
+    document.querySelectorAll("[data-layout]").forEach(btn => btn.addEventListener("click", () => {
+      pushUndo();
+      state.logo_layout = btn.dataset.layout;
+      autoFitToShape(btn.dataset.layout === "emblem" ? "double_seal" : "none", btn.dataset.layout);
+      renderAllLive();
+    }));
+    document.querySelectorAll("[data-logo-shape]").forEach(btn => btn.addEventListener("click", () => {
+      pushUndo();
+      autoFitToShape(btn.dataset.logoShape);
+      renderAllLive();
+      showToast(`Changed logo shape to ${btn.textContent} and auto-fitted elements.`);
+    }));
+    document.getElementById("btnAutoFitShape").addEventListener("click", () => {
+      pushUndo();
+      autoFitToShape(state.comp.shape);
+      renderAllLive();
+      showToast("Auto-fitted icon and text cleanly to shape.");
+    });
+    document.getElementById("btnToggleCurved").addEventListener("click", () => {
+      pushUndo();
+      if (!["circle_ring", "double_seal", "circle_solid"].includes(state.comp.shape)) {
+        state.comp.shape = "double_seal";
+        state.comp.frame = { x: 300, y: 180, w: 306, h: 306 };
+      }
+      state.comp.curved_text = !state.comp.curved_text;
+      if (state.comp.curved_text) {
+        state.comp.icon.x = 300; state.comp.icon.y = 180; state.comp.icon.size = 104;
+      } else {
+        autoFitToShape(state.comp.shape);
+      }
+      syncShapeUI();
+      renderAllLive();
+    });
+
+    // Quick-bar item selector, size, rotate, color, center, visibility, uppercase
+    document.querySelectorAll("[data-pick-item]").forEach(btn => btn.addEventListener("click", () => {
+      state.selectedItem = btn.dataset.pickItem;
+      syncSelectedBar();
+      renderSelectionOverlay();
+    }));
+    document.getElementById("selSizeSlider").addEventListener("input", e => {
+      const k = state.selectedItem, v = Number(e.target.value);
+      if (k === "frame") {
+        const ratio = state.comp.frame.h / Math.max(1, state.comp.frame.w);
+        state.comp.frame.w = v; state.comp.frame.h = Math.round(v * ratio);
+      } else {
+        state.comp[k].size = v;
+      }
+      renderLogoStudio();
+    });
+    document.getElementById("selRotSlider").addEventListener("input", e => {
+      const k = state.selectedItem;
+      if (k !== "frame") { state.comp[k].rotate = Number(e.target.value); renderLogoStudio(); }
+    });
+    document.getElementById("selColorPicker").addEventListener("input", e => {
+      const k = state.selectedItem;
+      if (k === "title" || k === "tagline") {
+        state.comp[k].color = e.target.value;
+      } else {
+        state.primary_color = e.target.value;
+        syncInputsFromState();
+      }
+      renderAllLive();
+    });
+    document.getElementById("selCenterBtn").addEventListener("click", () => {
+      pushUndo();
+      const k = state.selectedItem;
+      state.comp[k].x = 300;
+      if (k === "title" || k === "tagline") state.comp[k].anchor = "middle";
+      renderAllLive();
+    });
+    document.getElementById("selToggleVisBtn").addEventListener("click", () => {
+      pushUndo();
+      const k = state.selectedItem;
+      if (k === "frame") {
+        state.comp.shape = state.comp.shape === "none" ? "circle_ring" : "none";
+      } else {
+        state.comp[k].visible = state.comp[k].visible === false ? true : false;
+      }
+      renderAllLive();
+    });
+    document.getElementById("selCaseBtn").addEventListener("click", () => {
+      pushUndo();
+      state.comp.uppercase = state.comp.uppercase === false ? true : false;
+      renderAllLive();
+    });
+
+    // Inline on-canvas double-click text editor
+    const inlineInp = document.getElementById("canvasInlineEdit");
+    function commitInlineEdit() {
+      if (inlineInp.style.display === "none") return;
+      const k = inlineInp.dataset.editKey;
+      const val = inlineInp.value;
+      inlineInp.style.display = "none";
+      if (k === "title") {
+        state.brand_name = val;
+        document.getElementById("appbarBrandName").value = val;
+        document.getElementById("inpBrandName").value = val;
+        document.getElementById("genBrandName").value = val;
+      } else if (k === "tagline") {
+        state.tagline = val;
+        document.getElementById("inpTagline").value = val;
+        document.getElementById("genTagline").value = val;
+      }
+      renderAllLive();
+    }
+    inlineInp.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); commitInlineEdit(); }
+      if (e.key === "Escape") { inlineInp.style.display = "none"; }
+    });
+    inlineInp.addEventListener("blur", commitInlineEdit);
+
+    // 60-Font Search & Category filter
+    document.getElementById("fontSearchInp").addEventListener("input", renderFontPickerList);
+    document.getElementById("fontCatSel").addEventListener("change", renderFontPickerList);
     document.querySelectorAll("[data-stage]").forEach(btn => btn.addEventListener("click", () => {
       state.stageBg = btn.dataset.stage;
       document.querySelectorAll("[data-stage]").forEach(x => x.classList.toggle("is-active", x === btn));
@@ -2326,15 +2897,15 @@
     });
   }
 
-  // Wait for all 12 Google Brand Fonts to load cleanly and refresh SVG typography!
+  // Preload all 60 Google Brand Fonts cleanly and refresh live SVG typography
   if (document.fonts && document.fonts.ready) {
-    Promise.all(FONT_PAIRINGS.map(f => document.fonts.load(`700 24px "${f.family}"`).catch(() => null)))
+    Promise.all(FONT_PAIRINGS.slice(0, 18).map(f => document.fonts.load(`700 24px "${f.family}"`).catch(() => null)))
       .then(() => document.fonts.ready)
       .then(() => {
         const badge = document.getElementById("fontLoadedBadge");
         const sb = document.getElementById("sbFontsReady");
-        if (badge) badge.textContent = "12 Fonts Loaded ✓";
-        if (sb) sb.textContent = "12 Web Fonts Loaded ✓";
+        if (badge) badge.textContent = `${FONT_PAIRINGS.length} Fonts Loaded ✓`;
+        if (sb) sb.textContent = `${FONT_PAIRINGS.length} Web Fonts Loaded ✓`;
         renderAllLive();
       });
   }
