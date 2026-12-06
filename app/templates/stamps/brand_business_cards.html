@@ -4,6 +4,9 @@
 {% block page_header %}{% endblock %}
 
 {% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{ google_fonts_url }}">
 <style>
   .ts-page { padding: 0 !important; max-width: none !important; }
   .bc-page { background: #f4f7fc; min-height: calc(100vh - var(--ts-topbar-h)); color: #0f172a; }
@@ -221,6 +224,7 @@
 (function () {
   "use strict";
   const KIT = {{ kit.to_dict(include_svgs=False) | tojson }};
+  const RESOLVED_PATHS = {{ resolved_icon_paths | tojson }};
   const ICONS = {{ icons | tojson }};
   const ICONS_BY_ID = Object.fromEntries(ICONS.map(i => [i.id, i]));
 
@@ -228,8 +232,8 @@
     return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   }
   function markPaths(primary, secondary, contrast) {
-    const ic = ICONS_BY_ID[KIT.icon_id] || ICONS[0];
-    return ic.paths.replace(/\{primary\}/g, primary).replace(/\{secondary\}/g, secondary).replace(/\{contrast\}/g, contrast);
+    const raw = RESOLVED_PATHS || (ICONS_BY_ID[KIT.icon_id] || ICONS[0]).paths;
+    return raw.replace(/\{primary\}/g, primary).replace(/\{secondary\}/g, secondary).replace(/\{contrast\}/g, contrast);
   }
 
   function renderCards() {

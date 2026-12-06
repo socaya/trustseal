@@ -15,6 +15,8 @@ import html
 import re
 from typing import Any
 
+from app.services.brand_icon_catalog import get_catalog_icon, search_icon_catalog
+
 # ---------------------------------------------------------------------------
 # 1. Bespoke Geometric Vector Marks (48x48 viewBox, {primary} & {secondary})
 # ---------------------------------------------------------------------------
@@ -286,13 +288,36 @@ BRAND_PALETTES: list[dict[str, str]] = [
     {"id": "graphite_minimal", "name": "Graphite Architectural", "primary": "#1e293b", "secondary": "#0284c7", "accent": "#334155", "dark": "#0f172a", "light": "#f8fafc"},
 ]
 
+GOOGLE_FONTS_URL = (
+    "https://fonts.googleapis.com/css2?"
+    "family=Cinzel:wght@600;700;800"
+    "&family=Cormorant+Garamond:wght@600;700"
+    "&family=Inter:wght@400;500;600;700;800"
+    "&family=JetBrains+Mono:wght@500;700;800"
+    "&family=Merriweather:wght@700;900"
+    "&family=Montserrat:wght@600;700;800"
+    "&family=Oswald:wght@500;600;700"
+    "&family=Playfair+Display:wght@600;700;800"
+    "&family=Plus+Jakarta+Sans:wght@500;600;700;800"
+    "&family=Poppins:wght@500;600;700;800"
+    "&family=Raleway:wght@500;600;700;800"
+    "&family=Space+Grotesk:wght@500;600;700"
+    "&display=swap"
+)
+
 FONT_PAIRINGS: list[dict[str, str]] = [
-    {"id": "inter_clean", "name": "Inter Executive Sans", "heading": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", "body": "Inter, -apple-system, sans-serif", "label": "Modern Corporate"},
-    {"id": "georgia_editorial", "name": "Georgia Heritage Serif", "heading": "Georgia, 'Times New Roman', serif", "body": "Inter, -apple-system, sans-serif", "label": "Legal & Advisory"},
-    {"id": "helvetica_swiss", "name": "Helvetica Swiss Grid", "heading": "'Helvetica Neue', Helvetica, Arial, sans-serif", "body": "'Helvetica Neue', Arial, sans-serif", "label": "Swiss Architectural"},
-    {"id": "futura_geo", "name": "Avenir Geometric", "heading": "Avenir Next, Avenir, 'Segoe UI', sans-serif", "body": "Inter, sans-serif", "label": "Tech & SaaS"},
-    {"id": "palatino_lux", "name": "Palatino Luxury Serif", "heading": "'Palatino Linotype', Palatino, Georgia, serif", "body": "'Helvetica Neue', sans-serif", "label": "Luxury & Finance"},
-    {"id": "trebuchet_bold", "name": "Trebuchet Industrial", "heading": "'Trebuchet MS', 'Segoe UI', sans-serif", "body": "Inter, sans-serif", "label": "Engineering & Energy"},
+    {"id": "inter_clean", "name": "Inter", "family": "Inter", "heading": "'Inter', -apple-system, sans-serif", "body": "'Inter', -apple-system, sans-serif", "label": "Modern Executive Sans"},
+    {"id": "montserrat_bold", "name": "Montserrat", "family": "Montserrat", "heading": "'Montserrat', 'Inter', sans-serif", "body": "'Inter', sans-serif", "label": "Geometric Corporate"},
+    {"id": "playfair_lux", "name": "Playfair Display", "family": "Playfair Display", "heading": "'Playfair Display', Georgia, serif", "body": "'Inter', sans-serif", "label": "Luxury Editorial Serif"},
+    {"id": "cinzel_sovereign", "name": "Cinzel", "family": "Cinzel", "heading": "'Cinzel', Georgia, serif", "body": "'Inter', sans-serif", "label": "Sovereign & Legal Capitals"},
+    {"id": "jakarta_tech", "name": "Plus Jakarta Sans", "family": "Plus Jakarta Sans", "heading": "'Plus Jakarta Sans', 'Inter', sans-serif", "body": "'Plus Jakarta Sans', sans-serif", "label": "Tech & SaaS Precision"},
+    {"id": "space_grotesk", "name": "Space Grotesk", "family": "Space Grotesk", "heading": "'Space Grotesk', 'Inter', sans-serif", "body": "'Inter', sans-serif", "label": "Engineering & AI"},
+    {"id": "cormorant_private", "name": "Cormorant Garamond", "family": "Cormorant Garamond", "heading": "'Cormorant Garamond', Georgia, serif", "body": "'Inter', sans-serif", "label": "Private Banking & Heritage"},
+    {"id": "oswald_industrial", "name": "Oswald", "family": "Oswald", "heading": "'Oswald', 'Helvetica Neue', sans-serif", "body": "'Inter', sans-serif", "label": "Industrial & Logistics"},
+    {"id": "merriweather_inst", "name": "Merriweather", "family": "Merriweather", "heading": "'Merriweather', Georgia, serif", "body": "'Inter', sans-serif", "label": "Institutional & Publishing"},
+    {"id": "poppins_retail", "name": "Poppins", "family": "Poppins", "heading": "'Poppins', 'Inter', sans-serif", "body": "'Poppins', sans-serif", "label": "Consumer & Retail"},
+    {"id": "raleway_arch", "name": "Raleway", "family": "Raleway", "heading": "'Raleway', 'Helvetica Neue', sans-serif", "body": "'Inter', sans-serif", "label": "Architectural Minimalist"},
+    {"id": "jetbrains_cyber", "name": "JetBrains Mono", "family": "JetBrains Mono", "heading": "'JetBrains Mono', monospace", "body": "'Inter', sans-serif", "label": "Cybersecurity & FinTech"},
 ]
 
 INDUSTRIES = [
@@ -376,16 +401,65 @@ def _initials(brand_name: str) -> str:
 # 4. Precision Vector SVG Logo Renderer (4 Production Variants)
 # ---------------------------------------------------------------------------
 
+_SAFE_SVG_TAG_RE = re.compile(
+    r"<(/?)(path|line|rect|circle|ellipse|polygon|polyline|g)\b([^>]*)>",
+    re.IGNORECASE,
+)
+_SAFE_SVG_ATTR_RE = re.compile(
+    r'\b(d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|points|fill|stroke|stroke-width|'
+    r'stroke-linecap|stroke-linejoin|stroke-dasharray|fill-opacity|stroke-opacity|opacity|transform)'
+    r'="([^"<>]*)"',
+    re.IGNORECASE,
+)
+
+
+def sanitize_custom_svg_paths(raw: str | None) -> str:
+    """Allow only safe geometric SVG primitives (blocks scripts, events, and URIs)."""
+    if not raw or not isinstance(raw, str):
+        return ""
+    cleaned_parts: list[str] = []
+    for m in _SAFE_SVG_TAG_RE.finditer(raw[:32000]):
+        slash, tag, attrs_raw = m.group(1), m.group(2).lower(), m.group(3)
+        if slash:
+            cleaned_parts.append(f"</{tag}>")
+            continue
+        self_close = attrs_raw.rstrip().endswith("/")
+        safe_attrs: list[str] = []
+        for am in _SAFE_SVG_ATTR_RE.finditer(attrs_raw):
+            k, v = am.group(1).lower(), am.group(2).strip()
+            if "javascript:" in v.lower() or "expression(" in v.lower() or "url(" in v.lower():
+                continue
+            safe_attrs.append(f'{k}="{v}"')
+        attr_str = (" " + " ".join(safe_attrs)) if safe_attrs else ""
+        cleaned_parts.append(f"<{tag}{attr_str}{'/' if self_close else ''}>")
+    return "".join(cleaned_parts)
+
+
+def resolve_icon_template(icon_id: str, custom_icon_paths: str | None = None) -> str:
+    """Resolve an icon's raw 48x48 template paths from custom drawing, flagship, or 5,400+ catalog."""
+    if icon_id == "custom_drawn" or (custom_icon_paths and custom_icon_paths.strip()):
+        safe = sanitize_custom_svg_paths(custom_icon_paths)
+        if safe:
+            return safe
+    if icon_id in BRAND_ICONS_BY_ID:
+        return BRAND_ICONS_BY_ID[icon_id]["paths"]
+    cat_icon = get_catalog_icon(icon_id)
+    if cat_icon:
+        return cat_icon["paths"]
+    return BRAND_ICONS[0]["paths"]
+
+
 def render_logo_svg(
     *,
     brand_name: str,
     tagline: str = "",
     icon_id: str = "shield_check",
+    custom_icon_paths: str | None = None,
     layout: str = "horizontal",
     primary_color: str = "#002769",
     secondary_color: str = "#02982e",
     dark_color: str = "#0f172a",
-    font_heading: str = "Inter, -apple-system, sans-serif",
+    font_heading: str = "'Inter', -apple-system, sans-serif",
     letter_spacing: float = 1.5,
     mode: str = "primary",
 ) -> str:
@@ -398,7 +472,7 @@ def render_logo_svg(
     p = sanitize_hex(primary_color, "#002769")
     s = sanitize_hex(secondary_color, "#02982e")
     d = sanitize_hex(dark_color, "#0f172a")
-    ff = html.escape(font_heading or "Inter, sans-serif", quote=False).replace('"', "'")
+    ff = html.escape(font_heading or "'Inter', sans-serif", quote=False).replace('"', "'")
 
     if mode == "mono_dark":
         icon_p, icon_s, icon_c, txt_main, txt_sub = d, d, "#ffffff", d, d
@@ -407,8 +481,12 @@ def render_logo_svg(
     else:
         icon_p, icon_s, icon_c, txt_main, txt_sub = p, s, "#ffffff", p, "#475569"
 
-    icon = BRAND_ICONS_BY_ID.get(icon_id, BRAND_ICONS[0])
-    mark_inner = icon["paths"].format(primary=icon_p, secondary=icon_s, contrast=icon_c)
+    raw_paths = resolve_icon_template(icon_id, custom_icon_paths)
+    mark_inner = (
+        raw_paths.replace("{primary}", icon_p)
+        .replace("{secondary}", icon_s)
+        .replace("{contrast}", icon_c)
+    )
 
     if mode == "icon_only":
         return (
@@ -485,11 +563,12 @@ def render_logo_variants(params: dict[str, Any]) -> dict[str, str]:
         brand_name=params.get("brand_name") or "TRUSTSEAL",
         tagline=params.get("tagline") or "",
         icon_id=params.get("icon_id") or "shield_check",
+        custom_icon_paths=params.get("custom_icon_paths") or "",
         layout=params.get("logo_layout") or "horizontal",
         primary_color=params.get("primary_color") or "#002769",
         secondary_color=params.get("secondary_color") or "#02982e",
         dark_color=params.get("dark_color") or "#0f172a",
-        font_heading=params.get("font_heading") or "Inter, -apple-system, sans-serif",
+        font_heading=params.get("font_heading") or "'Inter', -apple-system, sans-serif",
         letter_spacing=float(params.get("letter_spacing", 1.5)),
     )
     return {

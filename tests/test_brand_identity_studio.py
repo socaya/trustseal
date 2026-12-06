@@ -17,15 +17,19 @@ from app.models.organization import Organization
 from app.models.tsd_letterhead import TSDLetterhead
 from app.models.tsd_stamp import TSDStamp
 from app.models.user import User
+from app.services.brand_icon_catalog import ICON_SECTORS, catalog_total_count, search_icon_catalog
 from app.services.brand_studio_engine import (
     BRAND_ICONS,
     BRAND_PALETTES,
+    FONT_PAIRINGS,
+    GOOGLE_FONTS_URL,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     generate_logo_concepts,
     hex_to_cmyk,
     hex_to_rgb,
     render_logo_variants,
+    sanitize_custom_svg_paths,
 )
 
 
@@ -57,11 +61,40 @@ def _create_logged_in_client(pg_app):
 
 def test_engine_catalog_and_color_math():
     assert len(BRAND_ICONS) == 24
+    assert catalog_total_count() >= 5400
+    assert len(ICON_SECTORS) == 25
     assert len(BRAND_PALETTES) == 12
+    assert len(FONT_PAIRINGS) == 12
+    assert "fonts.googleapis.com" in GOOGLE_FONTS_URL
     assert len(MOCKUP_CATALOG) == 10
     assert hex_to_rgb("#002769") == (0, 39, 105)
     c, m, y, k = hex_to_cmyk("#002769")
     assert c == 100 and k > 50
+
+    # 5,424-icon catalog search & sector filtering
+    res = search_icon_catalog(q="shield", sector="Security & Defense", page=1, per_page=24, extra_flagship=BRAND_ICONS)
+    assert res["total"] >= 5424
+    assert res["filtered_total"] >= 60
+    assert len(res["icons"]) == 24
+
+    # Custom drawn vector SVG sanitization (strips scripts/event handlers, preserves geometric primitives)
+    dirty = '<path d="M4 4 L44 44" stroke="{primary}" stroke-width="3"/><script>alert(1)</script><circle cx="24" cy="24" r="8" fill="{secondary}" onload="evil()"/>'
+    clean = sanitize_custom_svg_paths(dirty)
+    assert "<script" not in clean
+    assert "onload" not in clean
+    assert "<path " in clean and "<circle " in clean
+
+    # Render using a catalog icon ID (#ico_0042) and a custom drawn icon
+    cat_v = render_logo_variants({"brand_name": "Aero Cargo", "icon_id": "ico_0042"})
+    assert "<svg" in cat_v["primary_svg"]
+    drawn_v = render_logo_variants({
+        "brand_name": "Handcrafted Guild",
+        "icon_id": "custom_drawn",
+        "custom_icon_paths": clean,
+        "primary_color": "#002769",
+        "secondary_color": "#02982e",
+    })
+    assert "#002769" in drawn_v["icon_only_svg"] and "#02982e" in drawn_v["icon_only_svg"]
 
     variants = render_logo_variants({
         "brand_name": "Meridian Capital",
@@ -99,18 +132,47 @@ def test_brand_studio_api_and_views_end_to_end(pg_app):
     assert pub.status_code == 200
     assert b"Brand Identity Studio" in pub.data
 
-    # 2. Studio main view
+    # 2. Studio main view (platform ribbon, 5,424 icons, draw board, Google Fonts)
     studio = client.get("/brand-studio")
     assert studio.status_code == 200
-    assert b"Brand Identity Studio" in studio.data
-    assert b"Branded Merchandise" in studio.data
+    assert b"BRAND" in studio.data
+    assert b"ts-ed__ribbon" in studio.data
+    assert b"drawBoardSvg" in studio.data
+    assert b"fonts.googleapis.com" in studio.data
 
-    # 3. Catalog endpoint
+    # 3. Catalog + 5,424-icon search endpoint
     cat = client.get("/api/brand-studio/catalog", headers=hdrs)
     assert cat.status_code == 200
     cdata = cat.get_json()
     assert len(cdata["icons"]) == 24
+    assert cdata["total_icons"] >= 5424
+    assert len(cdata["fonts"]) == 12
     assert len(cdata["mockups"]) == 10
+
+    ico_search = client.get("/api/brand-studio/icons?sector=Finance+%26+Banking&page=1&per_page=30", headers=hdrs)
+    assert ico_search.status_code == 200
+    idata = ico_search.get_json()
+    assert idata["total"] >= 5424
+    assert idata["filtered_total"] >= 180
+    assert len(idata["icons"]) == 30
+
+    # 3b. Save & render a kit with a custom hand-drawn SVG mark
+    drawn_kit_res = client.post(
+        "/api/brand-studio/kits",
+        headers=hdrs,
+        json={
+            "brand_name": "Atelier Vector",
+            "tagline": "Handcrafted Identity",
+            "icon_id": "custom_drawn",
+            "custom_icon_paths": '<polygon points="24,4 44,40 4,40" fill="{primary}"/><circle cx="24" cy="28" r="5" fill="{secondary}"/>',
+            "primary_color": "#002769",
+            "secondary_color": "#02982e",
+        },
+    )
+    assert drawn_kit_res.status_code == 201
+    dkit = drawn_kit_res.get_json()["kit"]
+    assert dkit["icon_id"] == "custom_drawn"
+    assert "<polygon" in dkit["icon_only_svg"] and "#02982e" in dkit["icon_only_svg"]
 
     # 4. Concept Generator (12 Smashing-Logo concepts)
     gen = client.post(

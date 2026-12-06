@@ -34,6 +34,7 @@ class BrandIdentityKit(db.Model):
 
     # Logo Composition Parameters
     icon_id = db.Column(db.String(48), nullable=False, default="shield_check")
+    custom_icon_paths = db.Column(db.Text, nullable=True)
     logo_layout = db.Column(db.String(24), nullable=False, default="horizontal")
     # horizontal | stacked | emblem | monogram | wordmark
     font_heading = db.Column(db.String(80), nullable=False, default="Inter")
@@ -76,6 +77,7 @@ class BrandIdentityKit(db.Model):
             "industry": self.industry,
             "archetype": self.archetype,
             "icon_id": self.icon_id,
+            "custom_icon_paths": self.custom_icon_paths or "",
             "logo_layout": self.logo_layout,
             "font_heading": self.font_heading,
             "font_body": self.font_body,
@@ -99,9 +101,27 @@ class BrandIdentityKit(db.Model):
         return out
 
 
+_SCHEMA_VERIFIED_ENGINES: set[int] = set()
+
+
 def ensure_brand_studio_tables() -> None:
-    """Create Brand Identity Studio tables idempotently."""
+    """Create Brand Identity Studio tables and additive columns idempotently without DDL lock contention."""
     try:
-        BrandIdentityKit.__table__.create(db.engine, checkfirst=True)
+        eng = db.engine
+        eng_id = id(eng)
+        if eng_id in _SCHEMA_VERIFIED_ENGINES:
+            return
+        from sqlalchemy import inspect as sa_inspect
+        insp = sa_inspect(eng)
+        if not insp.has_table(BrandIdentityKit.__tablename__):
+            BrandIdentityKit.__table__.create(eng, checkfirst=True)
+        else:
+            cols = {c["name"] for c in insp.get_columns(BrandIdentityKit.__tablename__)}
+            if "custom_icon_paths" not in cols:
+                with eng.begin() as conn:
+                    conn.execute(
+                        db.text("ALTER TABLE brand_identity_kits ADD COLUMN IF NOT EXISTS custom_icon_paths TEXT")
+                    )
+        _SCHEMA_VERIFIED_ENGINES.add(eng_id)
     except Exception:
         pass

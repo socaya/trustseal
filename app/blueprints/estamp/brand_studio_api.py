@@ -20,15 +20,18 @@ from app.models.media_asset import MediaAsset
 from app.models.tsd_letterhead import TSDLetterhead, render_letterhead_parts
 from app.models.tsd_stamp import TSDStamp
 from app.models.user import User
+from app.services.brand_icon_catalog import ICON_SECTORS, catalog_total_count, search_icon_catalog
 from app.services.brand_studio_engine import (
     BRAND_ICONS,
     BRAND_PALETTES,
     FONT_PAIRINGS,
+    GOOGLE_FONTS_URL,
     INDUSTRIES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     generate_logo_concepts,
     render_logo_variants,
+    sanitize_custom_svg_paths,
     sanitize_hex,
 )
 from app.services.tsd_stamp_templates import (
@@ -67,11 +70,33 @@ def _require_actor():
 def get_brand_catalog():
     return jsonify(
         icons=BRAND_ICONS,
+        total_icons=len(BRAND_ICONS) + catalog_total_count(),
+        sectors=ICON_SECTORS,
         palettes=BRAND_PALETTES,
         fonts=FONT_PAIRINGS,
+        google_fonts_url=GOOGLE_FONTS_URL,
         industries=INDUSTRIES,
         mockups=MOCKUP_CATALOG,
     ), 200
+
+
+@brand_studio_api.route("/icons", methods=["GET"])
+def search_brand_icons():
+    """Search & paginate across all 5,424 multi-sector vector brand icons."""
+    q = request.args.get("q", "")
+    sector = request.args.get("sector", "")
+    style = request.args.get("style", "")
+    page = request.args.get("page", 1, type=int) or 1
+    per_page = request.args.get("per_page", 60, type=int) or 60
+    result = search_icon_catalog(
+        q=q,
+        sector=sector,
+        style=style,
+        page=page,
+        per_page=per_page,
+        extra_flagship=BRAND_ICONS,
+    )
+    return jsonify(result), 200
 
 
 @brand_studio_api.route("/generate", methods=["POST"])
@@ -129,9 +154,10 @@ def kits_collection():
         "industry": (data.get("industry") or "Technology & SaaS").strip(),
         "archetype": (data.get("archetype") or "modern_corporate").strip(),
         "icon_id": (data.get("icon_id") or "shield_check").strip(),
+        "custom_icon_paths": sanitize_custom_svg_paths(data.get("custom_icon_paths") or ""),
         "logo_layout": (data.get("logo_layout") or "horizontal").strip(),
-        "font_heading": (data.get("font_heading") or "Inter, -apple-system, sans-serif").strip(),
-        "font_body": (data.get("font_body") or "Inter, -apple-system, sans-serif").strip(),
+        "font_heading": (data.get("font_heading") or "'Inter', -apple-system, sans-serif").strip(),
+        "font_body": (data.get("font_body") or "'Inter', -apple-system, sans-serif").strip(),
         "letter_spacing": float(data.get("letter_spacing", 1.5)),
         "icon_scale": float(data.get("icon_scale", 1.0)),
         "primary_color": sanitize_hex(data.get("primary_color") or "#002769"),
@@ -177,6 +203,8 @@ def kit_item(kit_id: int):
     for field in ("brand_name", "tagline", "industry", "archetype", "icon_id", "logo_layout", "font_heading", "font_body"):
         if field in data and data[field] is not None:
             setattr(kit, field, str(data[field]).strip())
+    if "custom_icon_paths" in data:
+        kit.custom_icon_paths = sanitize_custom_svg_paths(data.get("custom_icon_paths") or "")
     for cfield in ("primary_color", "secondary_color", "accent_color", "dark_color", "light_color"):
         if cfield in data and data[cfield]:
             setattr(kit, cfield, sanitize_hex(str(data[cfield])))

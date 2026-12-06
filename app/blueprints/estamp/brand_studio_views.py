@@ -5,13 +5,16 @@ from flask import Blueprint, abort, render_template
 from flask_login import current_user, login_required
 
 from app.models.brand_identity import BrandIdentityKit, ensure_brand_studio_tables
+from app.services.brand_icon_catalog import ICON_SECTORS, catalog_total_count
 from app.services.brand_studio_engine import (
     BRAND_ICONS,
     BRAND_PALETTES,
     FONT_PAIRINGS,
+    GOOGLE_FONTS_URL,
     INDUSTRIES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
+    resolve_icon_template,
 )
 
 brand_studio_views = Blueprint(
@@ -38,8 +41,11 @@ def studio_page():
         active_nav_item="brand-studio",
         default_brand_name=org_name,
         icons=BRAND_ICONS,
+        total_icons=len(BRAND_ICONS) + catalog_total_count(),
+        icon_sectors=ICON_SECTORS,
         palettes=BRAND_PALETTES,
         fonts=FONT_PAIRINGS,
+        google_fonts_url=GOOGLE_FONTS_URL,
         industries=INDUSTRIES,
         mockups=MOCKUP_CATALOG,
         saved_kits=kits,
@@ -60,6 +66,7 @@ def guidelines_print_page(kit_id: int):
         "stamps/brand_guidelines_print.html",
         kit=kit,
         guidelines=guidelines,
+        google_fonts_url=GOOGLE_FONTS_URL,
     )
 
 
@@ -72,9 +79,12 @@ def business_cards_print_page(kit_id: int):
     ).first()
     if not kit:
         abort(404)
+    resolved_icon_paths = resolve_icon_template(kit.icon_id, kit.custom_icon_paths)
     return render_template(
         "stamps/brand_business_cards.html",
         kit=kit,
         icons=BRAND_ICONS,
+        resolved_icon_paths=resolved_icon_paths,
+        google_fonts_url=GOOGLE_FONTS_URL,
         current_user=current_user,
     )
