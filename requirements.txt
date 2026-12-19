@@ -37,3 +37,16 @@ opentelemetry-instrumentation-flask>=0.46b0
 opentelemetry-instrumentation-sqlalchemy>=0.46b0
 opentelemetry-instrumentation-requests>=0.46b0
 opentelemetry-exporter-otlp>=1.25,<2
+
+# Letterhead import pipeline: PDF rasterization (pure-Python wheels, no
+# Poppler required) and image analysis for palette/zone detection.
+Pillow>=10,<12
+pypdfium2>=4.30,<5
+# pytesseract is OPTIONAL — only used if the tesseract binary is installed.
+# Enable by uncommenting both lines below and installing tesseract system-wide.
+# pytesseract>=0.3,<0.4
+
+# Brand Studio: SVG -> PNG rasterization for favicons, app icons, OG images.
+# Pure-python stack (no system Cairo required).
+svglib>=1.5,<2
+reportlab>=4,<5

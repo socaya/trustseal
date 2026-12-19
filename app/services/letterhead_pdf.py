@@ -506,6 +506,96 @@ def render_letterhead_pdf_from_config(cfg: dict[str, Any], title: str = "Officia
         except Exception:
             pass
 
+    # 5b. Imported letterhead artwork (scan / PDF-first-page / photo).
+    #     Rendered before watermark & header so the live header can sit on top
+    #     when the user chooses header_only or template modes.
+    imp_bg = cfg.get("imported_background") if isinstance(cfg.get("imported_background"), dict) else None
+    if imp_bg:
+        imp_uri = str(imp_bg.get("data_uri") or "").strip()
+        imp_mode = str(imp_bg.get("mode") or "template").strip().lower()
+        imp_op = max(10, min(100, int(imp_bg.get("opacity") or 95))) / 100.0
+        if imp_uri.startswith("data:image/") and "," in imp_uri and imp_mode != "reference":
+            try:
+                raw_imp = base64.b64decode(imp_uri.split(",", 1)[1])
+                pil_imp = Image.open(io.BytesIO(raw_imp)).convert("RGBA")
+                im_buf = io.BytesIO()
+                pil_imp.save(im_buf, format="PNG")
+                im_buf.seek(0)
+                c.saveState()
+                try:
+                    c.setFillAlpha(imp_op)
+                except Exception:
+                    pass
+                if imp_mode == "header_only":
+                    # Preserve the scan's aspect ratio inside the top ~28% band.
+                    band_h = ph * 0.28
+                    scan_ratio = pil_imp.width / max(1, pil_imp.height)
+                    draw_w = pw
+                    draw_h = draw_w / max(0.2, scan_ratio)
+                    if draw_h > band_h:
+                        draw_h = band_h
+                        draw_w = draw_h * scan_ratio
+                    c.drawImage(
+                        ImageReader(im_buf),
+                        (pw - draw_w) / 2.0, ph - draw_h,
+                        width=draw_w, height=draw_h, mask="auto",
+                    )
+                elif imp_mode == "stationery":
+                    # Stationery: draw the FULL scan as the background so
+                    # header + footer + side rules + patterns are all preserved.
+                    # Then overlay a white rectangle over the middle to mask the
+                    # scan's original body text, leaving a clean editable zone.
+                    header_ratio = float(imp_bg.get("header_ratio") or 0.22)
+                    footer_ratio = float(imp_bg.get("footer_ratio") or 0.14)
+                    header_ratio = max(0.08, min(0.45, header_ratio))
+                    footer_ratio = max(0.05, min(0.30, footer_ratio))
+                    c.drawImage(
+                        ImageReader(im_buf),
+                        0, 0, width=pw, height=ph, mask="auto",
+                        preserveAspectRatio=False,
+                    )
+                    # Content-zone mask (opaque white). Uses the configured
+                    # content margins so the mask aligns with the editable area.
+                    try:
+                        c.saveState()
+                        try:
+                            c.setFillAlpha(1.0)
+                        except Exception:
+                            pass
+                        c.setFillColorRGB(1, 1, 1)
+                        mask_top_y = ph * (1 - header_ratio) - 4
+                        mask_bot_y = ph * footer_ratio + 4
+                        mask_h = max(0.0, mask_top_y - mask_bot_y)
+                        # Narrow 3% side inset so body text is fully masked
+                        # while side-column design elements stay visible.
+                        mask_inset = max(8.0, pw * 0.03)
+                        c.rect(
+                            mask_inset, mask_bot_y,
+                            pw - 2 * mask_inset, mask_h,
+                            stroke=0, fill=1,
+                        )
+                        c.restoreState()
+                    except Exception:
+                        pass
+                else:
+                    # Template mode: fill the page while preserving aspect ratio.
+                    page_ratio = pw / ph
+                    scan_ratio = pil_imp.width / max(1, pil_imp.height)
+                    if scan_ratio >= page_ratio:
+                        draw_w = pw
+                        draw_h = pw / scan_ratio
+                    else:
+                        draw_h = ph
+                        draw_w = ph * scan_ratio
+                    c.drawImage(
+                        ImageReader(im_buf),
+                        (pw - draw_w) / 2.0, (ph - draw_h) / 2.0,
+                        width=draw_w, height=draw_h, mask="auto",
+                    )
+                c.restoreState()
+            except Exception:
+                pass
+
     # 6. Optional Text Watermark
     wm_text = str(cfg.get("watermark_text") or "").strip()
     if wm_text:

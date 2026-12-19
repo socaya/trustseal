@@ -521,7 +521,15 @@ def create_document_from_letterhead(lh_id: int):
     payload = request.get_json(silent=True) or {}
     title = (payload.get("title") or f"Official Document · {lh.name}").strip()[:240]
     custom_body = (payload.get("body_html") or "").strip()
-    inner_body = custom_body if custom_body else '<p><strong>RE: </strong></p><p><br></p>'
+    # When a letterhead was built from a scanned import, use the OCR body text
+    # as the initial editable content so the imported design behaves like a
+    # real template (same default body, user can edit from there).
+    scanned_default = ""
+    try:
+        scanned_default = str((lh.layout or {}).get("imported_default_body_html") or "").strip()
+    except Exception:
+        scanned_default = ""
+    inner_body = custom_body or scanned_default or '<p><strong>RE: </strong></p><p><br></p>'
     body_html = sanitize_html(
         (lh.header_html or "")
         + '<div class="tsd-letterhead-body" style="min-height:260pt;padding:8pt 0;">'
@@ -578,3 +586,250 @@ def delete_letterhead(lh_id: int):
     row.is_default = False
     db.session.commit()
     return "", 204
+
+
+# ============================================================ Letterhead Import
+
+
+def _rights_ack(form_or_json) -> bool:
+    val = form_or_json.get("rights_ack")
+    if isinstance(val, bool):
+        return val
+    return str(val or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _derive_name_from_filename(raw_name: str, fallback: str = "Imported letterhead") -> str:
+    base = (raw_name or "").strip()
+    if not base:
+        return fallback
+    # Drop extension, replace separators with spaces.
+    stem, _, _ = base.rpartition(".")
+    stem = (stem or base).replace("_", " ").replace("-", " ").strip()
+    if not stem:
+        return fallback
+    return stem[:140]
+
+
+@letterheads_api.route("/import", methods=["POST"])
+@login_required
+def import_letterhead_source():
+    """Accept a scan/PDF/image upload, normalize it, store as MediaAsset."""
+    from app.services.letterhead_import import (
+        ACCEPTED_IMAGE_MIMES,
+        ACCEPTED_PDF_MIMES,
+        ImportError as LHImportError,
+        handle_upload,
+    )
+
+    actor = _actor()
+    _ensure_tables()
+
+    if "file" not in request.files or not request.files["file"].filename:
+        return jsonify({"error": "file_required"}), 400
+
+    if not _rights_ack(request.form):
+        return jsonify({"error": "rights_ack_required"}), 400
+
+    f = request.files["file"]
+    raw = f.read()
+    mime_in = (f.mimetype or "").lower().strip()
+    analyze = str(request.form.get("analyze", "1")).lower() not in ("0", "false", "no")
+    filename = f.filename or ""
+
+    accepted = ACCEPTED_IMAGE_MIMES | ACCEPTED_PDF_MIMES | {"application/octet-stream", ""}
+    if mime_in not in accepted:
+        return jsonify({"error": "unsupported_mime", "mime": mime_in}), 400
+
+    try:
+        result = handle_upload(raw, mime_in, filename=filename, analyze=analyze)
+    except LHImportError as exc:
+        return jsonify({"error": exc.code, "message": str(exc)}), 400
+
+    data_uri = "data:image/png;base64," + base64.b64encode(result.png_bytes).decode("ascii")
+    display_name = _derive_name_from_filename(filename, "Imported letterhead")
+
+    asset = MediaAsset(
+        organization_id=actor.organization_id,
+        uploaded_by_id=actor.id,
+        name=f"Scan · {display_name}"[:140],
+        category="letterhead",
+        mime_type="image/png",
+        data_uri=data_uri,
+        width=result.width,
+        height=result.height,
+        size_bytes=len(result.png_bytes),
+        sha256=result.sha256,
+    )
+    db.session.add(asset)
+    db.session.commit()
+
+    payload = result.as_payload()
+    payload["asset_id"] = asset.id
+    payload["asset"] = asset.to_dict(include_data=False)
+    payload["suggested_name"] = display_name
+    return jsonify(payload), 201
+
+
+def _build_imported_layout(
+    *,
+    asset_id: int,
+    data_uri: str,
+    mode: str,
+    opacity: int,
+    detection: dict | None,
+    brand_kit_id: int | None,
+) -> dict:
+    """Produce a sensible TSDLetterhead.layout for a freshly imported scan."""
+    mode = (mode or "stationery").strip().lower()
+    if mode not in ("template", "stationery", "header_only", "reference"):
+        mode = "stationery"
+    opacity = max(20, min(100, int(opacity or 95)))
+
+    palette = (detection or {}).get("palette") or []
+    accent = (palette[0]["hex"] if len(palette) > 0 else "#002769")
+    brand2 = (palette[1]["hex"] if len(palette) > 1 else "#c59b27")
+    secondary = (palette[2]["hex"] if len(palette) > 2 else "#334155")
+
+    ocr = (detection or {}).get("ocr") or {}
+    header_text = (ocr.get("header_text") or "").strip()
+    footer_text = (ocr.get("footer_text") or "").strip()
+    body_html = (ocr.get("body_html") or "").strip()
+
+    # Detected header/footer band ratios (used by the stationery mode so the
+    # scan's header+footer act as a locked background while the middle stays
+    # fully editable in TrustSeal typography).
+    zones = (detection or {}).get("zones") if isinstance((detection or {}).get("zones"), dict) else {}
+    header_ratio = float(zones.get("header_ratio") or 0.22)
+    footer_ratio = float(zones.get("footer_ratio") or 0.14)
+    header_ratio = max(0.08, min(0.45, header_ratio))
+    footer_ratio = max(0.05, min(0.30, footer_ratio))
+
+    # When the import IS the visual letterhead (template or stationery mode),
+    # hide every native component so nothing overlays the scan's own branding.
+    # Users can re-enable individual components in the designer later.
+    is_template_mode = mode in ("template", "stationery")
+    is_stationery = mode == "stationery"
+    layout = {
+        "paper_size": "a4",
+        "orientation": "portrait",
+        "margin_mm": 22,
+        "margin_y_mm": 20,
+        "paper_bg": "#ffffff",
+        "accent_color": accent,
+        "brand_secondary": brand2,
+        "secondary_color": secondary,
+        "font_style": "sans",
+        "header_align": "left",
+        "hide_org_name": is_template_mode,
+        "show_tagline": not is_template_mode,
+        "show_contact": not is_template_mode,
+        "show_footer": not is_template_mode,
+        "show_footer_rule": not is_template_mode,
+        "show_trust_badge": not is_template_mode,
+        "show_page_numbers": False,
+        "bg_pattern": "none",
+        "bg_pattern_opacity": 0,
+        "top_bar_px": 0,
+        "left_bar_px": 0,
+        "divider_style": "none",
+        "show_divider": False,
+        "show_ref_bar": False,
+        "show_bottom_bar": False,
+        "header_bg": "none",
+        "footer_bg": "none",
+        "page_border": "none",
+        "watermark_text": "",
+        "imported_background": {
+            "source": "import",
+            "asset_id": int(asset_id),
+            "data_uri": data_uri,
+            "mode": mode,
+            "opacity": opacity,
+            "header_ratio": round(header_ratio, 3),
+            "footer_ratio": round(footer_ratio, 3),
+        },
+        "imported_default_body_html": body_html,
+    }
+    if header_text and not is_template_mode:
+        # First non-empty line often holds the organization name.
+        first_line = next((ln for ln in header_text.splitlines() if ln.strip()), "").strip()
+        if first_line:
+            layout["org_name"] = first_line[:120]
+        remainder = "\n".join(ln for ln in header_text.splitlines() if ln.strip() and ln.strip() != first_line)
+        if remainder:
+            layout["tagline"] = remainder.split("\n", 1)[0][:140]
+            lower = remainder.lower()
+            if any(ch.isdigit() for ch in remainder):
+                layout["address"] = remainder.split("\n", 1)[0][:160]
+            if "@" in lower:
+                for token in lower.replace(",", " ").split():
+                    if "@" in token and "." in token:
+                        layout["email"] = token.strip(" .,:;")[:120]
+                        break
+    if footer_text:
+        layout["footer_text"] = footer_text.splitlines()[0][:220]
+    if brand_kit_id:
+        layout["brand_identity_kit_id"] = int(brand_kit_id)
+    return layout
+
+
+@letterheads_api.route("/import/<int:asset_id>/apply", methods=["POST"])
+@login_required
+def apply_imported_letterhead(asset_id: int):
+    """Create a TSDLetterhead row from a previously imported MediaAsset."""
+    actor = _actor()
+    _ensure_tables()
+    asset = db.session.get(MediaAsset, asset_id)
+    if (
+        asset is None
+        or asset.organization_id != actor.organization_id
+        or asset.deleted_at is not None
+        or asset.category != "letterhead"
+    ):
+        abort(404)
+
+    payload = request.get_json(silent=True) or {}
+    name = (payload.get("name") or asset.name or "Imported letterhead").strip()[:140]
+    if not name:
+        return jsonify({"error": "name_required"}), 400
+    description = (payload.get("description") or "").strip()[:300] or None
+    mode = (payload.get("mode") or "template").strip().lower()
+    opacity = int(payload.get("opacity") or 95)
+    detection = payload.get("detection") if isinstance(payload.get("detection"), dict) else {}
+    brand_kit_id = payload.get("brand_identity_kit_id")
+    try:
+        brand_kit_id = int(brand_kit_id) if brand_kit_id else None
+    except (TypeError, ValueError):
+        brand_kit_id = None
+    is_default = bool(payload.get("is_default", False))
+
+    layout = _build_imported_layout(
+        asset_id=asset.id,
+        data_uri=asset.data_uri,
+        mode=mode,
+        opacity=opacity,
+        detection=detection,
+        brand_kit_id=brand_kit_id,
+    )
+    header_html, footer_html = render_letterhead_parts(layout)
+
+    if is_default:
+        TSDLetterhead.query.filter(
+            TSDLetterhead.organization_id == actor.organization_id,
+            TSDLetterhead.deleted_at.is_(None),
+        ).update({"is_default": False})
+
+    row = TSDLetterhead(
+        organization_id=actor.organization_id,
+        created_by_id=actor.id,
+        name=name,
+        description=description,
+        is_default=is_default,
+        status="active",
+        layout=layout,
+        header_html=header_html,
+        footer_html=footer_html,
+    )
+    db.session.add(row)
+    db.session.commit()
+    return jsonify(row.to_dict()), 201

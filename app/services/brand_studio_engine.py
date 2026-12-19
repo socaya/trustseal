@@ -390,6 +390,36 @@ GOOGLE_FONTS_URLS: list[str] = _build_google_fonts_urls()
 GOOGLE_FONTS_URL: str = GOOGLE_FONTS_URLS[0]
 
 # 12 Changeable Logo Container Shapes (with auto-fit geometry hints)
+LOGO_LAYOUTS: list[dict[str, str]] = [
+    {"id": "horizontal", "name": "Horizontal Lockup", "description": "Mark left, wordmark right. Classic corporate."},
+    {"id": "stacked", "name": "Stacked", "description": "Mark above the wordmark. Works great for apps & mobile."},
+    {"id": "emblem", "name": "Emblem Seal", "description": "Mark centered inside a ring. Executive & official."},
+    {"id": "monogram", "name": "Monogram Block", "description": "Initials in a colored block beside the name."},
+    {"id": "wordmark", "name": "Wordmark", "description": "Type-only lockup with an accent underscore."},
+    {"id": "badge", "name": "Circular Badge", "description": "Icon + curved name. Great for seals & packaging."},
+    {"id": "framed", "name": "Framed Lockup", "description": "Boxed card lockup for stationery & signage."},
+    {"id": "inline_minimal", "name": "Inline Minimal", "description": "Tiny icon + wordmark in one line. Favicons & nav bars."},
+]
+
+LOGO_TEXT_CASES: list[dict[str, str]] = [
+    {"id": "upper", "name": "UPPERCASE"},
+    {"id": "preserve", "name": "Preserve Case"},
+    {"id": "title", "name": "Title Case"},
+    {"id": "lower", "name": "lowercase"},
+]
+
+LOGO_FILL_STYLES: list[dict[str, str]] = [
+    {"id": "flat", "name": "Flat Color"},
+    {"id": "gradient", "name": "Brand Gradient (Primary → Secondary)"},
+]
+
+LOGO_BG_STYLES: list[dict[str, str]] = [
+    {"id": "transparent", "name": "Transparent"},
+    {"id": "light", "name": "Light Card"},
+    {"id": "dark", "name": "Dark Card"},
+    {"id": "brand", "name": "Brand Card (Primary)"},
+]
+
 LOGO_SHAPES: list[dict[str, Any]] = [
     {"id": "none", "name": "Open (No Shape)", "mode": "horizontal"},
     {"id": "circle_ring", "name": "Circle Ring", "mode": "circle"},
@@ -596,6 +626,20 @@ def _render_shape_svg(shape_id: str, cx: float, cy: float, w: float, h: float, p
     return ""
 
 
+def _apply_text_case(text: str, case_mode: str) -> str:
+    """Apply a case transformation. Accepts upper, lower, title, preserve."""
+    if not text:
+        return text
+    mode = (case_mode or "upper").strip().lower()
+    if mode == "preserve":
+        return text
+    if mode == "lower":
+        return text.lower()
+    if mode == "title":
+        return text.title()
+    return text.upper()
+
+
 def render_logo_svg(
     *,
     brand_name: str,
@@ -608,16 +652,39 @@ def render_logo_svg(
     secondary_color: str = "#02982e",
     dark_color: str = "#0f172a",
     font_heading: str = "'Inter', -apple-system, sans-serif",
+    font_tagline: str | None = None,
+    font_body: str | None = None,
     letter_spacing: float = 1.5,
     mode: str = "primary",
+    text_case: str = "upper",
+    fill_style: str = "flat",
+    bg_style: str = "transparent",
 ) -> str:
-    """Render a crisp, standalone scalable SVG logo (supporting interactive composition & 12 shapes)."""
+    """Render a crisp, standalone scalable SVG logo.
+
+    Flexibility additions:
+    - ``text_case``: upper | lower | title | preserve
+    - ``fill_style``: flat | gradient (icon uses primary→secondary diagonal)
+    - ``bg_style``: transparent | light | dark | brand (wraps SVG in a backing rect)
+    - ``layout``: horizontal | stacked | emblem | monogram | wordmark | badge | framed | inline_minimal
+    """
     name = html.escape((brand_name or "TRUSTSEAL").strip())
     tag = html.escape((tagline or "").strip())
     p = sanitize_hex(primary_color, "#002769")
     s = sanitize_hex(secondary_color, "#02982e")
     d = sanitize_hex(dark_color, "#0f172a")
     ff = html.escape(font_heading or "'Inter', sans-serif", quote=False).replace('"', "'")
+    ff_tag = html.escape(font_tagline or font_heading or "'Inter', sans-serif", quote=False).replace('"', "'")
+    ff_body = html.escape(font_body or font_heading or "'Inter', sans-serif", quote=False).replace('"', "'")
+    # Case + fill-style resolution.
+    case = (text_case or "upper").strip().lower()
+    use_gradient = (fill_style or "flat").strip().lower() == "gradient" and mode == "primary"
+    grad_id = f"bsGrad{abs(hash((p, s))) % 10000}"
+    grad_defs = (
+        f'<defs><linearGradient id="{grad_id}" x1="0%" y1="0%" x2="100%" y2="100%">'
+        f'<stop offset="0%" stop-color="{p}"/><stop offset="100%" stop-color="{s}"/>'
+        f'</linearGradient></defs>'
+    ) if use_gradient else ""
 
     if mode == "mono_dark":
         icon_p, icon_s, icon_c, txt_main, txt_sub = d, d, "#ffffff", d, d
@@ -627,11 +694,31 @@ def render_logo_svg(
         icon_p, icon_s, icon_c, txt_main, txt_sub = p, s, "#ffffff", p, "#475569"
 
     raw_paths = resolve_icon_template(icon_id, custom_icon_paths)
+    icon_primary_fill = f"url(#{grad_id})" if use_gradient else icon_p
     mark_inner = (
-        raw_paths.replace("{primary}", icon_p)
+        raw_paths.replace("{primary}", icon_primary_fill)
         .replace("{secondary}", icon_s)
         .replace("{contrast}", icon_c)
     )
+
+    def _wrap(svg_body: str, w: float, h: float) -> str:
+        """Optionally wrap the SVG in a backing surface for ``bg_style``."""
+        bs = (bg_style or "transparent").strip().lower()
+        if bs == "transparent" or mode == "icon_only":
+            return svg_body
+        bg_color = "#ffffff"
+        if bs == "dark":
+            bg_color = d
+        elif bs == "brand":
+            bg_color = p
+        rect = (
+            f'<rect x="0" y="0" width="{w:.1f}" height="{h:.1f}" rx="14" fill="{bg_color}"/>'
+        )
+        # Insert the backing rect right after the opening <svg...> tag.
+        return svg_body.replace(">", ">" + rect, 1) if svg_body.startswith("<svg") else svg_body
+
+    title_cased = _apply_text_case(name, case)
+    tag_cased = _apply_text_case(tag, case)
 
     if mode == "icon_only":
         return (
@@ -690,7 +777,7 @@ def render_logo_svg(
                 )
             if tag_txt and tg.get("visible", True):
                 parts.append(
-                    f'<text font-family="{ff}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">'
+                    f'<text font-family="{ff_tag}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">'
                     f'<textPath href="#bsBotArc" startOffset="50%" text-anchor="middle">{tag_txt}</textPath></text>'
                 )
         else:
@@ -712,7 +799,7 @@ def render_logo_svg(
                 gcol = sanitize_hex(tg.get("color") or "", txt_sub) if (mode == "primary" and tg.get("color")) else txt_sub
                 parts.append(
                     f'<text x="{gx:.1f}" y="{gy:.1f}" text-anchor="{ganc}" transform="rotate({grot:.1f} {gx:.1f} {gy:.1f})" '
-                    f'font-family="{ff}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{gcol}">{tag_txt}</text>'
+                    f'font-family="{ff_tag}" font-size="{gfs:.1f}" font-weight="600" letter-spacing="2.2" fill="{gcol}">{tag_txt}</text>'
                 )
         parts.append("</svg>")
         return "".join(parts)
@@ -729,54 +816,115 @@ def render_logo_svg(
         title_fs = 17
 
     if layout == "stacked":
-        return (
+        return _wrap(
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" role="img" aria-label="{name}">'
-            f'<g transform="translate(168,22) scale(1.75)">{mark_inner}</g>'
-            f'<text x="210" y="152" text-anchor="middle" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{name.upper()}</text>'
-            + (f'<text x="210" y="182" text-anchor="middle" font-family="{ff}" font-size="13" font-weight="600" letter-spacing="2.4" fill="{txt_sub}">{tag.upper()}</text>' if tag else "")
-            + '</svg>'
+            + grad_defs
+            + f'<g transform="translate(168,22) scale(1.75)">{mark_inner}</g>'
+            + f'<text x="210" y="152" text-anchor="middle" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+            + (f'<text x="210" y="182" text-anchor="middle" font-family="{ff_tag}" font-size="13" font-weight="600" letter-spacing="2.4" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+            + '</svg>',
+            420, 220,
         )
 
     if layout == "emblem":
-        return (
+        return _wrap(
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="{name}">'
-            f'<circle cx="160" cy="160" r="144" fill="none" stroke="{icon_p}" stroke-width="5"/>'
-            f'<circle cx="160" cy="160" r="133" fill="none" stroke="{icon_s}" stroke-width="1.8" stroke-dasharray="4 4"/>'
-            f'<g transform="translate(118,52) scale(1.75)">{mark_inner}</g>'
-            f'<text x="160" y="182" text-anchor="middle" font-family="{ff}" font-size="{min(title_fs, 26)}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{name.upper()}</text>'
-            + (f'<text x="160" y="210" text-anchor="middle" font-family="{ff}" font-size="11.5" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">{tag.upper()}</text>' if tag else "")
+            + grad_defs
+            + f'<circle cx="160" cy="160" r="144" fill="none" stroke="{icon_p}" stroke-width="5"/>'
+            + f'<circle cx="160" cy="160" r="133" fill="none" stroke="{icon_s}" stroke-width="1.8" stroke-dasharray="4 4"/>'
+            + f'<g transform="translate(118,52) scale(1.75)">{mark_inner}</g>'
+            + f'<text x="160" y="182" text-anchor="middle" font-family="{ff}" font-size="{min(title_fs, 26)}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+            + (f'<text x="160" y="210" text-anchor="middle" font-family="{ff_tag}" font-size="11.5" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
             + f'<line x1="108" y1="232" x2="212" y2="232" stroke="{icon_s}" stroke-width="2.5"/>'
-            + '</svg>'
+            + '</svg>',
+            320, 320,
         )
 
     if layout == "monogram":
         init = html.escape(_initials(brand_name))
-        return (
+        return _wrap(
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 130" role="img" aria-label="{name}">'
-            f'<rect x="18" y="18" width="94" height="94" rx="12" fill="{icon_p}"/>'
-            f'<rect x="18" y="102" width="94" height="10" rx="2" fill="{icon_s}"/>'
-            f'<text x="65" y="76" text-anchor="middle" font-family="{ff}" font-size="40" font-weight="800" letter-spacing="2" fill="{icon_c}">{init}</text>'
-            f'<text x="134" y="{66 if tag else 76}" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{name.upper()}</text>'
-            + (f'<text x="135" y="92" font-family="{ff}" font-size="12.5" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">{tag.upper()}</text>' if tag else "")
-            + '</svg>'
+            + grad_defs
+            + f'<rect x="18" y="18" width="94" height="94" rx="12" fill="{icon_primary_fill}"/>'
+            + f'<rect x="18" y="102" width="94" height="10" rx="2" fill="{icon_s}"/>'
+            + f'<text x="65" y="76" text-anchor="middle" font-family="{ff}" font-size="40" font-weight="800" letter-spacing="2" fill="{icon_c}">{init}</text>'
+            + f'<text x="134" y="{66 if tag else 76}" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+            + (f'<text x="135" y="92" font-family="{ff_tag}" font-size="12.5" font-weight="600" letter-spacing="2.2" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+            + '</svg>',
+            460, 130,
         )
 
     if layout == "wordmark":
-        return (
+        return _wrap(
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 124" role="img" aria-label="{name}">'
-            f'<text x="240" y="{64 if tag else 74}" text-anchor="middle" font-family="{ff}" font-size="{title_fs + 6}" font-weight="800" letter-spacing="{float(letter_spacing) + 1.5:.1f}" fill="{txt_main}">{name.upper()}</text>'
-            f'<rect x="176" y="{76 if tag else 88}" width="128" height="3.5" fill="{icon_s}"/>'
-            + (f'<text x="240" y="102" text-anchor="middle" font-family="{ff}" font-size="12.5" font-weight="600" letter-spacing="2.8" fill="{txt_sub}">{tag.upper()}</text>' if tag else "")
-            + '</svg>'
+            + grad_defs
+            + f'<text x="240" y="{64 if tag else 74}" text-anchor="middle" font-family="{ff}" font-size="{title_fs + 6}" font-weight="800" letter-spacing="{float(letter_spacing) + 1.5:.1f}" fill="{txt_main}">{title_cased}</text>'
+            + f'<rect x="176" y="{76 if tag else 88}" width="128" height="3.5" fill="{icon_s}"/>'
+            + (f'<text x="240" y="102" text-anchor="middle" font-family="{ff_tag}" font-size="12.5" font-weight="600" letter-spacing="2.8" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+            + '</svg>',
+            480, 124,
+        )
+
+    if layout == "badge":
+        # Circular seal with icon on top, name curved below, tagline on bottom arc.
+        return _wrap(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="{name}">'
+            + grad_defs
+            + f'<defs>'
+            + f'<path id="bsBadgeTop" d="M 50 160 A 110 110 0 0 1 270 160"/>'
+            + f'<path id="bsBadgeBot" d="M 54 170 A 106 106 0 0 0 266 170"/>'
+            + f'</defs>'
+            + f'<circle cx="160" cy="160" r="140" fill="{icon_primary_fill}"/>'
+            + f'<circle cx="160" cy="160" r="128" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.65"/>'
+            + f'<g transform="translate(130,78) scale(1.4)">'
+            + mark_inner.replace("{contrast}", "#ffffff").replace(icon_primary_fill, "#ffffff").replace(icon_s, "#ffffff")
+            + f'</g>'
+            + f'<text font-family="{ff}" font-size="20" font-weight="800" letter-spacing="{max(float(letter_spacing), 2.5):.1f}" fill="#ffffff">'
+            + f'<textPath href="#bsBadgeTop" startOffset="50%" text-anchor="middle">{title_cased}</textPath></text>'
+            + (
+                f'<text font-family="{ff_tag}" font-size="11" font-weight="600" letter-spacing="2.4" fill="rgba(255,255,255,0.85)">'
+                f'<textPath href="#bsBadgeBot" startOffset="50%" text-anchor="middle">{tag_cased}</textPath></text>'
+                if tag else ""
+            )
+            + '</svg>',
+            320, 320,
+        )
+
+    if layout == "framed":
+        return _wrap(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 180" role="img" aria-label="{name}">'
+            + grad_defs
+            + f'<rect x="8" y="8" width="524" height="164" rx="10" fill="none" stroke="{icon_p}" stroke-width="3"/>'
+            + f'<rect x="18" y="18" width="504" height="144" rx="6" fill="none" stroke="{icon_s}" stroke-width="1.2" stroke-dasharray="4 3"/>'
+            + f'<g transform="translate(40,44) scale(2)">{mark_inner}</g>'
+            + f'<text x="160" y="{98 if tag else 110}" font-family="{ff}" font-size="{title_fs + 2}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+            + (f'<text x="161" y="128" font-family="{ff_tag}" font-size="12.5" font-weight="600" letter-spacing="2.3" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+            + f'<line x1="160" y1="{114 if tag else 122}" x2="300" y2="{114 if tag else 122}" stroke="{icon_s}" stroke-width="2"/>'
+            + '</svg>',
+            540, 180,
+        )
+
+    if layout == "inline_minimal":
+        # Ultra-minimal inline: tiny mark + wordmark on one baseline. Great for favicons & nav bars.
+        return _wrap(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 96" role="img" aria-label="{name}">'
+            + grad_defs
+            + f'<g transform="translate(16,20) scale(1.15)">{mark_inner}</g>'
+            + f'<text x="82" y="{54 if tag else 60}" font-family="{ff}" font-size="{title_fs + 4}" font-weight="700" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+            + (f'<text x="83" y="78" font-family="{ff_tag}" font-size="11.5" font-weight="500" letter-spacing="2.0" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+            + '</svg>',
+            520, 96,
         )
 
     # Default: horizontal corporate lockup
-    return (
+    return _wrap(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 120" role="img" aria-label="{name}">'
-        f'<g transform="translate(18,16) scale(1.85)">{mark_inner}</g>'
-        f'<text x="122" y="{62 if tag else 72}" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{name.upper()}</text>'
-        + (f'<text x="123" y="88" font-family="{ff}" font-size="12.5" font-weight="600" letter-spacing="2.3" fill="{txt_sub}">{tag.upper()}</text>' if tag else "")
-        + '</svg>'
+        + grad_defs
+        + f'<g transform="translate(18,16) scale(1.85)">{mark_inner}</g>'
+        + f'<text x="122" y="{62 if tag else 72}" font-family="{ff}" font-size="{title_fs}" font-weight="800" letter-spacing="{ls}" fill="{txt_main}">{title_cased}</text>'
+        + (f'<text x="123" y="88" font-family="{ff_tag}" font-size="12.5" font-weight="600" letter-spacing="2.3" fill="{txt_sub}">{tag_cased}</text>' if tag else "")
+        + '</svg>',
+        540, 120,
     )
 
 
@@ -792,7 +940,12 @@ def render_logo_variants(params: dict[str, Any]) -> dict[str, str]:
         secondary_color=params.get("secondary_color") or "#02982e",
         dark_color=params.get("dark_color") or "#0f172a",
         font_heading=params.get("font_heading") or "'Inter', -apple-system, sans-serif",
+        font_tagline=params.get("font_tagline") or params.get("font_heading") or "'Inter', -apple-system, sans-serif",
+        font_body=params.get("font_body") or "'Inter', -apple-system, sans-serif",
         letter_spacing=float(params.get("letter_spacing", 1.5)),
+        text_case=params.get("text_case") or "upper",
+        fill_style=params.get("fill_style") or "flat",
+        bg_style=params.get("bg_style") or "transparent",
     )
     return {
         "primary_svg": render_logo_svg(**common, mode="primary"),
@@ -800,6 +953,59 @@ def render_logo_variants(params: dict[str, Any]) -> dict[str, str]:
         "mono_light_svg": render_logo_svg(**common, mode="mono_light"),
         "icon_only_svg": render_logo_svg(**common, mode="icon_only"),
     }
+
+
+# ---------------------------------------------------------------------------
+# PNG rasterization — renders any brand SVG to a PNG at an arbitrary square size.
+# Used by the raster export endpoint so teams can grab favicons, app icons,
+# social OG images, etc. without needing a design tool.
+# ---------------------------------------------------------------------------
+
+LOGO_RASTER_SIZES: list[int] = [32, 64, 128, 256, 512, 1024, 2048]
+
+
+def render_logo_png(svg: str, size: int = 512) -> bytes:
+    """Rasterize an SVG string to a square-ish PNG at ``size`` pixels per long edge.
+
+    Tries ``cairosvg`` first (if installed), then falls back to
+    ``svglib + reportlab.renderPM``. Raises ``RuntimeError`` with
+    ``code='rasterize_unavailable'`` if no backend can render.
+    """
+    import io
+    size = max(16, min(4096, int(size or 512)))
+    data = (svg or "").encode("utf-8")
+    # 1) cairosvg (fast, high quality) if the environment has it + libcairo.
+    try:
+        import cairosvg  # type: ignore
+
+        return cairosvg.svg2png(bytestring=data, output_width=size)
+    except Exception:
+        pass
+    # 2) svglib + reportlab renderPM (pure-Python when the _rl_renderPM wheel
+    #    is present on the host). May be missing on minimal installs.
+    try:
+        from svglib.svglib import svg2rlg
+        from reportlab.graphics import renderPM
+
+        drawing = svg2rlg(io.BytesIO(data))
+        if drawing is None:
+            raise ValueError("invalid_svg")
+        long_edge = max(drawing.width or 1, drawing.height or 1)
+        scale = size / float(long_edge)
+        drawing.scale(scale, scale)
+        drawing.width = (drawing.width or 1) * scale
+        drawing.height = (drawing.height or 1) * scale
+        buf = io.BytesIO()
+        renderPM.drawToFile(drawing, buf, fmt="PNG", dpi=96)
+        return buf.getvalue()
+    except Exception as exc:
+        err = RuntimeError(
+            "PNG rasterization requires cairosvg OR svglib+reportlab (with "
+            "_rl_renderPM). Install either to enable PNG exports."
+        )
+        err.code = "rasterize_unavailable"  # type: ignore[attr-defined]
+        err.__cause__ = exc
+        raise err
 
 
 # ---------------------------------------------------------------------------
@@ -816,7 +1022,12 @@ def generate_logo_concepts(
 ) -> list[dict[str, Any]]:
     """Generate 12 distinct, high-craft brand concepts ready for instant customization."""
     seed = int(hashlib.sha256(f"{brand_name}|{industry}|{archetype}".encode("utf-8")).hexdigest()[:8], 16)
-    layouts = ["horizontal", "stacked", "monogram", "emblem", "wordmark", "horizontal"]
+    layouts = [
+        "horizontal", "stacked", "monogram", "emblem", "wordmark",
+        "badge", "framed", "inline_minimal", "horizontal", "stacked",
+    ]
+    fill_styles = ["flat", "flat", "gradient"]
+    text_cases = ["upper", "upper", "title"]
 
     # Prioritize icons aligned with industry first, then diversify across geometric marks
     ind_low = (industry or "").lower()
@@ -839,12 +1050,14 @@ def generate_logo_concepts(
     all_icon_ids = preferred + [i["id"] for i in BRAND_ICONS if i["id"] not in preferred]
 
     concepts: list[dict[str, Any]] = []
-    for idx in range(min(count, 12)):
+    for idx in range(min(max(count, 1), 24)):
         pal = BRAND_PALETTES[(idx + (seed % 3)) % len(BRAND_PALETTES)]
         icon_id = all_icon_ids[idx % len(all_icon_ids)]
         font = FONT_PAIRINGS[(idx + (seed % 2)) % len(FONT_PAIRINGS)]
         layout = layouts[idx % len(layouts)]
-        ls = 2.0 if layout in ("wordmark", "stacked") else 1.4
+        fill_style = fill_styles[idx % len(fill_styles)]
+        text_case = text_cases[(idx + (seed % 2)) % len(text_cases)]
+        ls = 2.0 if layout in ("wordmark", "stacked", "badge") else 1.4
         params = {
             "brand_name": brand_name,
             "tagline": tagline,
@@ -855,6 +1068,8 @@ def generate_logo_concepts(
             "font_heading": font["heading"],
             "font_body": font["body"],
             "letter_spacing": ls,
+            "text_case": text_case,
+            "fill_style": fill_style,
             "primary_color": pal["primary"],
             "secondary_color": pal["secondary"],
             "accent_color": pal["accent"],
@@ -862,9 +1077,10 @@ def generate_logo_concepts(
             "light_color": pal["light"],
         }
         svgs = render_logo_variants(params)
+        suffix = " · Gradient" if fill_style == "gradient" else ""
         concepts.append({
             "concept_index": idx + 1,
-            "concept_label": f"{pal['name']} · {layout.title()}",
+            "concept_label": f"{pal['name']} · {layout.replace('_', ' ').title()}{suffix}",
             "palette_name": pal["name"],
             "font_name": font["name"],
             **params,
