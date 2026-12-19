@@ -28,10 +28,16 @@ from app.services.brand_studio_engine import (
     GOOGLE_FONTS_URL,
     GOOGLE_FONTS_URLS,
     INDUSTRIES,
+    LOGO_BG_STYLES,
+    LOGO_FILL_STYLES,
+    LOGO_LAYOUTS,
+    LOGO_RASTER_SIZES,
     LOGO_SHAPES,
+    LOGO_TEXT_CASES,
     MOCKUP_CATALOG,
     build_brand_guidelines,
     generate_logo_concepts,
+    render_logo_png,
     render_logo_variants,
     sanitize_custom_svg_paths,
     sanitize_hex,
@@ -75,6 +81,11 @@ def get_brand_catalog():
         total_icons=len(BRAND_ICONS) + catalog_total_count(),
         sectors=ICON_SECTORS,
         shapes=LOGO_SHAPES,
+        layouts=LOGO_LAYOUTS,
+        text_cases=LOGO_TEXT_CASES,
+        fill_styles=LOGO_FILL_STYLES,
+        bg_styles=LOGO_BG_STYLES,
+        raster_sizes=LOGO_RASTER_SIZES,
         palettes=BRAND_PALETTES,
         fonts=FONT_PAIRINGS,
         google_fonts_url=GOOGLE_FONTS_URL,
@@ -162,9 +173,13 @@ def kits_collection():
         "custom_icon_paths": sanitize_custom_svg_paths(data.get("custom_icon_paths") or ""),
         "logo_layout": (data.get("logo_layout") or "horizontal").strip(),
         "font_heading": (data.get("font_heading") or "'Inter', -apple-system, sans-serif").strip(),
+        "font_tagline": (data.get("font_tagline") or data.get("font_heading") or "'Inter', -apple-system, sans-serif").strip(),
         "font_body": (data.get("font_body") or "'Inter', -apple-system, sans-serif").strip(),
         "letter_spacing": float(data.get("letter_spacing", 1.5)),
         "icon_scale": float(data.get("icon_scale", 1.0)),
+        "text_case": (data.get("text_case") or "upper").strip().lower(),
+        "fill_style": (data.get("fill_style") or "flat").strip().lower(),
+        "bg_style": (data.get("bg_style") or "transparent").strip().lower(),
         "primary_color": sanitize_hex(data.get("primary_color") or "#002769"),
         "secondary_color": sanitize_hex(data.get("secondary_color") or "#02982e"),
         "accent_color": sanitize_hex(data.get("accent_color") or "#1d4ed8"),
@@ -174,11 +189,14 @@ def kits_collection():
     svgs = render_logo_variants({**params, "composition": composition})
     guidelines = build_brand_guidelines(params)
 
+    # text_case / fill_style / bg_style are render-time options, not persisted
+    # columns on BrandIdentityKit. Strip them before constructing the row.
+    model_params = {k: v for k, v in params.items() if k not in ("text_case", "fill_style", "bg_style")}
     kit = BrandIdentityKit(
         organization_id=actor.organization_id,
         created_by_id=actor.id,
         kit_ref=BrandIdentityKit.generate_ref(actor.organization_id),
-        **params,
+        **model_params,
         composition_json=composition,
         **svgs,
         guidelines_json=guidelines,
@@ -206,7 +224,7 @@ def kit_item(kit_id: int):
         return jsonify(deleted=True, id=kit_id), 200
 
     data = request.get_json(silent=True) or {}
-    for field in ("brand_name", "tagline", "industry", "archetype", "icon_id", "logo_layout", "font_heading", "font_body"):
+    for field in ("brand_name", "tagline", "industry", "archetype", "icon_id", "logo_layout", "font_heading", "font_tagline", "font_body"):
         if field in data and data[field] is not None:
             setattr(kit, field, str(data[field]).strip())
     if "custom_icon_paths" in data:
@@ -258,6 +276,42 @@ def export_kit_asset(kit_id: int, variant: str):
     return Response(
         svg,
         mimetype="image/svg+xml",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@brand_studio_api.route("/kits/<int:kit_id>/export/<variant>.png", methods=["GET"])
+def export_kit_png(kit_id: int, variant: str):
+    """Rasterize a logo variant to PNG at an arbitrary size (favicons, app icons, OG)."""
+    actor, err = _require_actor()
+    if err:
+        return err
+    kit = BrandIdentityKit.query.filter_by(id=kit_id, organization_id=actor.organization_id, is_active=True).first()
+    if not kit:
+        return jsonify(error="Brand Identity Kit not found"), 404
+    mapping = {
+        "primary": kit.primary_svg,
+        "mono-dark": kit.mono_dark_svg,
+        "mono-light": kit.mono_light_svg,
+        "icon": kit.icon_only_svg,
+    }
+    svg = mapping.get(variant)
+    if not svg:
+        return jsonify(error="Unknown variant (use primary, mono-dark, mono-light, icon)"), 400
+    try:
+        size = int(request.args.get("size", 512))
+    except (TypeError, ValueError):
+        size = 512
+    try:
+        png_bytes = render_logo_png(svg, size=size)
+    except Exception as exc:
+        code = getattr(exc, "code", "rasterize_failed")
+        status = 501 if code == "rasterize_unavailable" else 500
+        return jsonify(error=code, message=str(exc)), status
+    fname = f"{kit.kit_ref.lower()}-{variant}-{max(16, min(4096, size))}.png"
+    return Response(
+        png_bytes,
+        mimetype="image/png",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 

@@ -39,6 +39,7 @@ class BrandIdentityKit(db.Model):
     composition_json = db.Column(db.JSON, nullable=True)
     # horizontal | stacked | emblem | monogram | wordmark
     font_heading = db.Column(db.String(80), nullable=False, default="Inter")
+    font_tagline = db.Column(db.String(80), nullable=True)
     font_body = db.Column(db.String(80), nullable=False, default="Inter")
     letter_spacing = db.Column(db.Float, nullable=False, default=1.5)
     icon_scale = db.Column(db.Float, nullable=False, default=1.0)
@@ -82,6 +83,7 @@ class BrandIdentityKit(db.Model):
             "logo_layout": self.logo_layout,
             "composition": self.composition_json or {},
             "font_heading": self.font_heading,
+            "font_tagline": self.font_tagline or self.font_heading,
             "font_body": self.font_body,
             "letter_spacing": self.letter_spacing,
             "icon_scale": self.icon_scale,
@@ -127,6 +129,10 @@ def ensure_brand_studio_tables() -> None:
                 if "composition_json" not in cols:
                     conn.execute(
                         db.text("ALTER TABLE brand_identity_kits ADD COLUMN IF NOT EXISTS composition_json JSON")
+                    )
+                if "font_tagline" not in cols:
+                    conn.execute(
+                        db.text("ALTER TABLE brand_identity_kits ADD COLUMN IF NOT EXISTS font_tagline VARCHAR(80)")
                     )
         _SCHEMA_VERIFIED_ENGINES.add(eng_id)
     except Exception:

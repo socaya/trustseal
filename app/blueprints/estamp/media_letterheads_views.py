@@ -455,10 +455,11 @@ def close_contract_deal(doc_id: int):
 
 
 @workspace_assets_views.route("/letterheads", methods=["GET"])
+@workspace_assets_views.route("/letterheads/<int:lh_id>", methods=["GET"])
 @login_required
-def letterheads_page():
+def letterheads_page(lh_id: int | None = None):
     _actor()
-    return render_template("stamps/letterheads.html")
+    return render_template("stamps/letterheads.html", initial_letterhead_id=lh_id)
 
 
 @workspace_assets_views.route("/media", methods=["GET"])

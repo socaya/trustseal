@@ -794,19 +794,22 @@
             <span>4. Typography ({{ fonts|length }} Loaded Fonts)</span>
             <span id="fontLoadedBadge" style="font-size:10.5px;color:#02982e;font-weight:700;">Loading…</span>
           </h3>
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <input type="search" id="fontSearchInp" class="bs-input" style="height:30px;font-size:12px;" placeholder="Search {{ fonts|length }} fonts...">
-            <select id="fontCatSel" class="bs-select" style="height:30px;font-size:12px;width:140px;">
-              <option value="">All ({{ fonts|length }})</option>
-              <option value="Modern Sans">Modern Sans</option>
-              <option value="Tech & Futuristic">Tech &amp; Futuristic</option>
-              <option value="Luxury Serif">Luxury Serif</option>
-              <option value="Bold Display">Bold Display</option>
-              <option value="Script & Signature">Script &amp; Signature</option>
-              <option value="Monospace & Code">Monospace &amp; Code</option>
-            </select>
+          <p style="margin:0 0 8px;font-size:11.5px;color:#64748b;line-height:1.45;">
+            Pick a separate font for the Brand Name, Tagline / Slogan, and Body / Caption text.
+            Each dropdown lists every loaded web font grouped by style.
+          </p>
+          <div class="bs-field">
+            <label for="fontBrandSel">Brand Name</label>
+            <select id="fontBrandSel" class="bs-select" style="width:100%;"></select>
           </div>
-          <div class="bs-font-grid" id="fontPickerGrid" style="max-height:260px;"></div>
+          <div class="bs-field">
+            <label for="fontTaglineSel">Tagline / Slogan</label>
+            <select id="fontTaglineSel" class="bs-select" style="width:100%;"></select>
+          </div>
+          <div class="bs-field">
+            <label for="fontBodySel">Body / Caption</label>
+            <select id="fontBodySel" class="bs-select" style="width:100%;"></select>
+          </div>
           <div class="bs-field">
             <label for="inpLetterSpacing">Wordmark Tracking: <strong id="lblTracking">1.5px</strong></label>
             <input type="range" id="inpLetterSpacing" min="0" max="6" step="0.5" value="1.5" style="width:100%;">
@@ -1108,6 +1111,9 @@
     logo_layout: "horizontal",
     font_id: FONT_PAIRINGS[0].id,
     font_heading: FONT_PAIRINGS[0].heading,
+    font_tagline_id: FONT_PAIRINGS[0].id,
+    font_tagline: FONT_PAIRINGS[0].heading,
+    font_body_id: FONT_PAIRINGS[0].id,
     font_body: FONT_PAIRINGS[0].body,
     letter_spacing: 1.5,
     primary_color: "#002769",
@@ -1203,7 +1209,9 @@
       brand_name: state.brand_name, tagline: state.tagline, industry: state.industry,
       icon_id: state.icon_id, custom_icon_paths: state.custom_icon_paths,
       active_icon_paths: state.active_icon_paths, logo_layout: state.logo_layout,
-      font_id: state.font_id, font_heading: state.font_heading, font_body: state.font_body,
+      font_id: state.font_id, font_heading: state.font_heading,
+      font_tagline_id: state.font_tagline_id, font_tagline: state.font_tagline,
+      font_body_id: state.font_body_id, font_body: state.font_body,
       letter_spacing: state.letter_spacing, primary_color: state.primary_color,
       secondary_color: state.secondary_color, accent_color: state.accent_color,
       dark_color: state.dark_color, light_color: state.light_color,
@@ -1361,6 +1369,7 @@
     const s = cfg.secondary_color || "#02982e";
     const d = cfg.dark_color || "#0f172a";
     const ff = (cfg.font_heading || "'Inter', sans-serif").replace(/"/g, "'");
+    const ffTag = (cfg.font_tagline || cfg.font_heading || "'Inter', sans-serif").replace(/"/g, "'");
     const ls = Number(cfg.letter_spacing ?? 1.5).toFixed(1);
 
     let iconP = p, iconS = s, iconC = "#ffffff", txtMain = p, txtSub = "#475569";
@@ -1417,7 +1426,7 @@
       }
       if (tagTxt && tg.visible !== false) {
         const gc = (mode === "primary" && tg.color) ? tg.color : txtSub;
-        textHtml += `<text class="bs-logo-item" data-item="tagline" font-family="${ff}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}"><textPath href="#bsBotArc_${uid}" startOffset="50%" text-anchor="middle">${tagTxt}</textPath></text>`;
+        textHtml += `<text class="bs-logo-item" data-item="tagline" font-family="${ffTag}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}"><textPath href="#bsBotArc_${uid}" startOffset="50%" text-anchor="middle">${tagTxt}</textPath></text>`;
       }
     } else {
       if (ti.visible !== false) {
@@ -1426,7 +1435,7 @@
       }
       if (tagTxt && tg.visible !== false) {
         const gc = (mode === "primary" && tg.color) ? tg.color : txtSub;
-        textHtml += `<text class="bs-logo-item" data-item="tagline" x="${tg.x.toFixed(1)}" y="${tg.y.toFixed(1)}" text-anchor="${tg.anchor || 'middle'}" transform="rotate(${(tg.rotate||0).toFixed(1)} ${tg.x.toFixed(1)} ${tg.y.toFixed(1)})" font-family="${ff}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}">${tagTxt}</text>`;
+        textHtml += `<text class="bs-logo-item" data-item="tagline" x="${tg.x.toFixed(1)}" y="${tg.y.toFixed(1)}" text-anchor="${tg.anchor || 'middle'}" transform="rotate(${(tg.rotate||0).toFixed(1)} ${tg.x.toFixed(1)} ${tg.y.toFixed(1)})" font-family="${ffTag}" font-size="${tg.size}" font-weight="600" letter-spacing="2.2" fill="${gc}">${tagTxt}</text>`;
       }
     }
 
@@ -2271,36 +2280,60 @@
     renderFontPickerList();
   }
 
-  function renderFontPickerList() {
-    const q = (document.getElementById("fontSearchInp")?.value || "").trim().toLowerCase();
-    const cat = document.getElementById("fontCatSel")?.value || "";
-    const fontGrid = document.getElementById("fontPickerGrid");
-    const filtered = FONT_PAIRINGS.filter(f => {
-      if (cat && f.category !== cat) return false;
-      if (q && !(f.name.toLowerCase().includes(q) || f.label.toLowerCase().includes(q) || f.category.toLowerCase().includes(q))) return false;
-      return true;
+  function buildFontSelectOptions(selectedId) {
+    /* Group fonts by category into <optgroup>s. Each <option>'s style uses
+     * its own font-family so users preview the typeface in the dropdown. */
+    const byCategory = {};
+    FONT_PAIRINGS.forEach(f => {
+      (byCategory[f.category] = byCategory[f.category] || []).push(f);
     });
-    fontGrid.innerHTML = filtered.map(f => `
-      <button type="button" class="bs-font-btn ${f.id === state.font_id ? 'is-active' : ''}" data-font-id="${f.id}">
-        <strong style="font-family:${f.heading};">${escXml(f.name)}</strong>
-        <span>${escXml(f.category)} · ${escXml(f.label)}</span>
-      </button>
-    `).join("");
-    fontGrid.querySelectorAll(".bs-font-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const f = FONTS_BY_ID[btn.dataset.fontId];
-        if (!f) return;
-        pushUndo();
-        state.font_id = f.id;
-        state.font_heading = f.heading;
-        state.font_body = f.body;
-        document.getElementById("ribFontSel").value = f.id;
-        if (document.fonts && document.fonts.load) {
-          document.fonts.load(`700 28px "${f.family}"`).then(() => renderAllLive()).catch(() => renderAllLive());
-        }
-        renderAllLive();
+    const parts = [];
+    Object.keys(byCategory).forEach(cat => {
+      parts.push(`<optgroup label="${escXml(cat)}">`);
+      byCategory[cat].forEach(f => {
+        const selAttr = f.id === selectedId ? " selected" : "";
+        parts.push(
+          `<option value="${escXml(f.id)}" style="font-family:${f.heading};"${selAttr}>${escXml(f.name)}</option>`
+        );
       });
+      parts.push("</optgroup>");
     });
+    return parts.join("");
+  }
+
+  function renderFontPickerList() {
+    /* Three independent native selects — one per text role. */
+    const brandSel = document.getElementById("fontBrandSel");
+    const tagSel = document.getElementById("fontTaglineSel");
+    const bodySel = document.getElementById("fontBodySel");
+    if (brandSel) brandSel.innerHTML = buildFontSelectOptions(state.font_id);
+    if (tagSel) tagSel.innerHTML = buildFontSelectOptions(state.font_tagline_id || state.font_id);
+    if (bodySel) bodySel.innerHTML = buildFontSelectOptions(state.font_body_id || state.font_id);
+  }
+
+  function _loadFontFace(family) {
+    if (!family || !document.fonts || !document.fonts.load) return Promise.resolve();
+    return document.fonts.load(`700 28px "${family}"`).catch(() => null);
+  }
+
+  function applyFontToRole(role, fontId) {
+    const f = FONTS_BY_ID[fontId];
+    if (!f) return;
+    pushUndo();
+    if (role === "brand") {
+      state.font_id = f.id;
+      state.font_heading = f.heading;
+      const rib = document.getElementById("ribFontSel");
+      if (rib) rib.value = f.id;
+    } else if (role === "tagline") {
+      state.font_tagline_id = f.id;
+      state.font_tagline = f.heading;
+    } else if (role === "body") {
+      state.font_body_id = f.id;
+      state.font_body = f.body || f.heading;
+    }
+    _loadFontFace(f.family).then(() => renderAllLive());
+    renderAllLive();
   }
 
   function syncInputsFromState() {
@@ -2325,6 +2358,12 @@
       state.font_id = matchedFont.id;
       document.getElementById("ribFontSel").value = matchedFont.id;
     }
+    const brandSel = document.getElementById("fontBrandSel");
+    const tagSel = document.getElementById("fontTaglineSel");
+    const bodySel = document.getElementById("fontBodySel");
+    if (brandSel) brandSel.value = state.font_id;
+    if (tagSel) tagSel.value = state.font_tagline_id || state.font_id;
+    if (bodySel) bodySel.value = state.font_body_id || state.font_id;
     const refEl = document.getElementById("kitRefLabel");
     if (state.kitRef) {
       refEl.textContent = `Saved · ${state.kitRef}`;
@@ -2348,7 +2387,14 @@
     state.active_icon_paths = c.custom_icon_paths || (ICONS_BY_ID[state.icon_id] ? ICONS_BY_ID[state.icon_id].paths : BRAND_ICONS[0].paths);
     state.logo_layout = c.logo_layout || "horizontal";
     state.font_heading = c.font_heading || FONT_PAIRINGS[0].heading;
+    state.font_tagline = c.font_tagline || state.font_heading;
     state.font_body = c.font_body || FONT_PAIRINGS[0].body;
+    const _byHead = FONT_PAIRINGS.find(f => f.heading === state.font_heading);
+    const _byTag = FONT_PAIRINGS.find(f => f.heading === state.font_tagline);
+    const _byBody = FONT_PAIRINGS.find(f => f.heading === state.font_body || f.body === state.font_body);
+    state.font_id = (_byHead || FONT_PAIRINGS[0]).id;
+    state.font_tagline_id = (_byTag || _byHead || FONT_PAIRINGS[0]).id;
+    state.font_body_id = (_byBody || _byHead || FONT_PAIRINGS[0]).id;
     state.letter_spacing = Number(c.letter_spacing ?? 1.5);
     state.primary_color = c.primary_color || "#002769";
     state.secondary_color = c.secondary_color || "#02982e";
@@ -2444,6 +2490,7 @@
       composition: state.comp,
       logo_layout: state.logo_layout,
       font_heading: state.font_heading,
+      font_tagline: state.font_tagline || state.font_heading,
       font_body: state.font_body,
       letter_spacing: Number(state.letter_spacing),
       primary_color: state.primary_color,
@@ -2685,9 +2732,15 @@
     });
     inlineInp.addEventListener("blur", commitInlineEdit);
 
-    // 60-Font Search & Category filter
-    document.getElementById("fontSearchInp").addEventListener("input", renderFontPickerList);
-    document.getElementById("fontCatSel").addEventListener("change", renderFontPickerList);
+    // Per-role font selects — brand name, tagline / slogan, body / caption.
+    ["fontBrandSel", "fontTaglineSel", "fontBodySel"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("change", e => {
+        const role = id === "fontBrandSel" ? "brand" : (id === "fontTaglineSel" ? "tagline" : "body");
+        applyFontToRole(role, e.target.value);
+      });
+    });
     document.querySelectorAll("[data-stage]").forEach(btn => btn.addEventListener("click", () => {
       state.stageBg = btn.dataset.stage;
       document.querySelectorAll("[data-stage]").forEach(x => x.classList.toggle("is-active", x === btn));
@@ -2708,11 +2761,11 @@
     document.getElementById("ribZoomOut").addEventListener("click", () => { state.stageZoom = Math.max(60, state.stageZoom - 10); renderLogoStudio(); });
     document.getElementById("ribZoomIn").addEventListener("click", () => { state.stageZoom = Math.min(140, state.stageZoom + 10); renderLogoStudio(); });
     document.getElementById("ribFontSel").addEventListener("change", e => {
-      const f = FONTS_BY_ID[e.target.value];
-      if (!f) return;
-      pushUndo();
-      state.font_id = f.id; state.font_heading = f.heading; state.font_body = f.body;
-      renderAllLive();
+      /* The ribbon quick-pick controls the BRAND NAME font only; tagline and
+       * body remain independently selected via Typography panel. */
+      applyFontToRole("brand", e.target.value);
+      const brandSel = document.getElementById("fontBrandSel");
+      if (brandSel) brandSel.value = e.target.value;
     });
     document.getElementById("ribTrackDec").addEventListener("click", () => {
       state.letter_spacing = Math.max(0, +(Number(state.letter_spacing) - 0.5).toFixed(1));

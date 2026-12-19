@@ -29,7 +29,9 @@ IMAGE_SUFFIXES = (
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".tif",
 )
 MAX_PAGES = 400       # safety ceiling for huge PDFs
+MAX_VISUAL_PDF_PAGES = 60  # cap page-image rendering; longer PDFs fall back to text-only
 MAX_BYTES = 25 * 1024 * 1024
+PDF_VISUAL_DPI = 150       # balance between visual fidelity and base64 payload size
 
 # OCR capability is probed lazily so the service runs cleanly even when
 # tesseract isn't installed on the host.
@@ -81,6 +83,14 @@ def ingest(filename: str, stream: BinaryIO) -> tuple[str, dict]:
 
 
 def _ingest_pdf(data: bytes) -> tuple[str, dict]:
+    """Render PDF pages as images (visual fidelity for signatures) + extract text.
+
+    Visual mode: each page is rasterized to a PNG and embedded as an ``<img>``
+    so the document opens as-is in the editor and users can overlay signatures
+    or form fields on top. Extracted text is kept beneath each page image for
+    search/accessibility/editing. If ``pypdfium2`` is unavailable the ingest
+    falls back to the legacy text-only mode.
+    """
     from pypdf import PdfReader
 
     try:
@@ -89,27 +99,81 @@ def _ingest_pdf(data: bytes) -> tuple[str, dict]:
         raise IngestError(f"could not open PDF: {exc}") from exc
 
     pages = reader.pages
-    if len(pages) > MAX_PAGES:
-        raise IngestError(f"PDF has {len(pages)} pages; limit is {MAX_PAGES}")
+    page_count = len(pages)
+    if page_count > MAX_PAGES:
+        raise IngestError(f"PDF has {page_count} pages; limit is {MAX_PAGES}")
+
+    # Attempt to render pages as images for full visual fidelity.
+    page_images: list[tuple[str, int, int]] = []  # (data_uri, width, height)
+    visual_mode = False
+    render_truncated = False
+    if page_count <= MAX_VISUAL_PDF_PAGES:
+        try:
+            import pypdfium2 as pdfium  # type: ignore
+            from PIL import Image  # noqa: F401
+
+            doc = pdfium.PdfDocument(data)
+            scale = PDF_VISUAL_DPI / 72.0
+            render_limit = min(page_count, MAX_VISUAL_PDF_PAGES)
+            for idx in range(render_limit):
+                page = doc[idx]
+                try:
+                    pil = page.render(scale=scale).to_pil()
+                    if pil.mode not in ("RGB", "RGBA"):
+                        pil = pil.convert("RGB")
+                    buf = io.BytesIO()
+                    pil.save(buf, format="PNG", optimize=True)
+                    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+                    page_images.append((f"data:image/png;base64,{b64}", pil.width, pil.height))
+                finally:
+                    try:
+                        page.close()
+                    except Exception:
+                        pass
+            try:
+                doc.close()
+            except Exception:
+                pass
+            visual_mode = bool(page_images)
+            render_truncated = page_count > render_limit
+        except Exception:
+            # Any rasterization failure falls through to text-only ingest.
+            page_images = []
+            visual_mode = False
+    else:
+        render_truncated = True
 
     out: list[str] = []
     for idx, page in enumerate(pages, start=1):
+        if visual_mode and idx - 1 < len(page_images):
+            data_uri, w, h = page_images[idx - 1]
+            out.append(
+                f'<figure data-pdf-page="{idx}" style="margin:0;">'
+                f'<img src="{data_uri}" alt="" '
+                f'width="{w}" height="{h}" '
+                f'style="display:block;width:100%;max-width:100%;height:auto;">'
+                f'</figure>'
+            )
+            continue
+        # Text-only fallback for pages we couldn't rasterize.
         try:
             text = page.extract_text() or ""
         except Exception:
             text = ""
-        if idx > 1:
-            out.append('<hr style="margin: 24pt 0; border: 0; border-top: 1px dashed #c7ced6;">')
-        out.append(f'<p style="color:#5a6676; font-size:9pt; letter-spacing:0.08em;">PAGE {idx}</p>')
         for para in text.split("\n\n"):
             para = para.strip()
             if not para:
                 continue
-            out.append(f"<p>{html_std.escape(para).replace(chr(10), '<br>')}</p>")
+            out.append(
+                f'<p data-pdf-page="{idx}">'
+                f'{html_std.escape(para).replace(chr(10), "<br>")}</p>'
+            )
 
     return "\n".join(out), {
         "source_type": "pdf",
-        "page_count": len(pages),
+        "page_count": page_count,
+        "render_mode": "visual" if visual_mode else "text",
+        "rendered_pages": len(page_images),
     }
 
 

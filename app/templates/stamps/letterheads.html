@@ -50,6 +50,7 @@
       <button type="button" class="st-menu__btn" aria-haspopup="true" aria-expanded="false">File</button>
       <div class="st-menu__panel" role="menu" hidden>
         <button type="button" class="st-menu__item" id="lh-new-btn">New letterhead</button>
+        <button type="button" class="st-menu__item" data-menu-cmd="import">Import letterhead… <span>Scan · PDF · Image</span></button>
         <button type="button" class="st-menu__item" data-menu-cmd="templates">From template…</button>
         <button type="button" class="st-menu__item" data-menu-cmd="library">Open library…</button>
         <div class="st-menu__sep"></div>
@@ -859,6 +860,170 @@
   </footer>
 </div>
 
+{# ======================= Letterhead Import Modal ======================= #}
+<div id="lh-import-modal" class="lh-import-modal" hidden aria-hidden="true" role="dialog" aria-labelledby="lh-import-title">
+  <div class="lh-import-backdrop" data-import-close></div>
+  <div class="lh-import-shell" role="document">
+    <header class="lh-import-head">
+      <div>
+        <h2 id="lh-import-title">Import Letterhead</h2>
+        <p class="lh-import-sub">Upload a scan, PDF, or image of an existing letterhead. We'll digitize it into a reusable TRUSTSEAL template.</p>
+      </div>
+      <button type="button" class="lh-import-x" data-import-close aria-label="Close">&times;</button>
+    </header>
+
+    {# Step 1 — Drop zone #}
+    <section class="lh-import-step" data-step="pick">
+      <label for="lh-import-file" class="lh-import-drop" id="lh-import-drop">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 4v12m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <strong>Drag &amp; drop or click to choose</strong>
+        <small>PDF, PNG, JPEG, WebP or TIFF · up to 25&nbsp;MB</small>
+        <input type="file" id="lh-import-file" accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff" hidden>
+      </label>
+      <label class="lh-import-rights">
+        <input type="checkbox" id="lh-import-rights">
+        <span>I have the right to use this artwork and to upload it to TRUSTSEAL.</span>
+      </label>
+      <label class="lh-import-rights" style="margin-top:2px;">
+        <input type="checkbox" id="lh-import-analyze" checked>
+        <span>Analyze colors, layout, and text (recommended).</span>
+      </label>
+    </section>
+
+    {# Step 2 — Processing #}
+    <section class="lh-import-step" data-step="loading" hidden>
+      <div class="lh-import-progress">
+        <div class="lh-import-spin" aria-hidden="true"></div>
+        <strong id="lh-import-progress-msg">Uploading and preparing your letterhead…</strong>
+        <small>This normally takes a few seconds.</small>
+      </div>
+    </section>
+
+    {# Step 3 — Review & apply #}
+    <section class="lh-import-step" data-step="review" hidden>
+      <div class="lh-import-review">
+        <div class="lh-import-preview">
+          <img id="lh-import-preview-img" src="" alt="Imported letterhead preview">
+          <div class="lh-import-preview-meta">
+            <span id="lh-import-meta-dim">—</span>
+            <span id="lh-import-meta-src">—</span>
+          </div>
+        </div>
+        <div class="lh-import-settings">
+          <label class="lh-import-field">
+            <span>Letterhead name</span>
+            <input type="text" id="lh-import-name" maxlength="140" placeholder="Imported letterhead">
+          </label>
+          <label class="lh-import-field">
+            <span>Description</span>
+            <input type="text" id="lh-import-desc" maxlength="300" placeholder="Optional…">
+          </label>
+          <fieldset class="lh-import-field">
+            <legend>Import mode</legend>
+            <label class="lh-import-mode">
+              <input type="radio" name="lh-import-mode" value="stationery" checked>
+              <span>
+                <strong>Stationery (recommended)</strong>
+                <small>Uses the scan's header + footer as a locked background. The middle stays blank and fully editable in TrustSeal typography.</small>
+              </span>
+            </label>
+            <label class="lh-import-mode">
+              <input type="radio" name="lh-import-mode" value="template">
+              <span>
+                <strong>Full template</strong>
+                <small>Entire artwork sits under the page — body text from the scan will be visible. Native header/footer hidden.</small>
+              </span>
+            </label>
+            <label class="lh-import-mode">
+              <input type="radio" name="lh-import-mode" value="header_only">
+              <span>
+                <strong>Header only</strong>
+                <small>Keep only the top ~28%; native footer stays editable.</small>
+              </span>
+            </label>
+            <label class="lh-import-mode">
+              <input type="radio" name="lh-import-mode" value="reference">
+              <span>
+                <strong>Reference</strong>
+                <small>Stored but not rendered — use as a design guide only.</small>
+              </span>
+            </label>
+          </fieldset>
+          <label class="lh-import-field">
+            <span>Artwork opacity <output id="lh-import-op-val">95%</output></span>
+            <input type="range" id="lh-import-opacity" min="30" max="100" step="5" value="95">
+          </label>
+          <div class="lh-import-detected" id="lh-import-detected" hidden>
+            <strong>Detected</strong>
+            <div class="lh-import-palette" id="lh-import-palette"></div>
+            <label class="lh-import-rights">
+              <input type="checkbox" id="lh-import-kit" checked>
+              <span>Also create a Brand Kit from this palette.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="lh-import-foot">
+      <span id="lh-import-err" class="lh-import-err" hidden></span>
+      <div class="lh-import-foot-actions">
+        <button type="button" class="ts-ed__btn ts-ed__btn--ghost" data-import-close>Cancel</button>
+        <button type="button" class="ts-ed__btn ts-ed__btn--primary" id="lh-import-apply" disabled>Create letterhead</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<style>
+.lh-import-modal { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; }
+.lh-import-modal[hidden] { display: none; }
+.lh-import-backdrop { position: absolute; inset: 0; background: rgba(9, 30, 66, 0.52); backdrop-filter: blur(2px); }
+.lh-import-shell { position: relative; width: min(960px, 94vw); max-height: 92vh; background: #fff; border-radius: 10px; box-shadow: 0 30px 80px -20px rgba(9,30,66,0.4); display: flex; flex-direction: column; overflow: hidden; }
+.lh-import-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 24px 12px; border-bottom: 1px solid rgba(15,23,42,0.08); }
+.lh-import-head h2 { margin: 0; font-size: 18px; color: #091e42; font-weight: 700; }
+.lh-import-sub { margin: 4px 0 0; font-size: 12.5px; color: #475569; max-width: 60ch; }
+.lh-import-x { background: transparent; border: 0; font-size: 26px; line-height: 1; color: #64748b; cursor: pointer; padding: 0 6px; }
+.lh-import-x:hover { color: #0f172a; }
+.lh-import-step { padding: 22px 24px; overflow-y: auto; }
+.lh-import-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 46px 24px; border: 2px dashed rgba(15,23,42,0.18); border-radius: 10px; color: #334155; cursor: pointer; transition: border-color .15s, background .15s; text-align: center; }
+.lh-import-drop:hover, .lh-import-drop.is-drag { border-color: var(--ts-brand-primary, #002769); background: rgba(0,39,105,0.04); }
+.lh-import-drop strong { font-size: 15px; color: #091e42; }
+.lh-import-drop small { color: #64748b; font-size: 12px; }
+.lh-import-rights { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 12.5px; color: #334155; cursor: pointer; }
+.lh-import-rights input { margin-top: 2px; }
+.lh-import-progress { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px 10px; text-align: center; color: #334155; }
+.lh-import-progress strong { font-size: 14px; color: #091e42; }
+.lh-import-spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(0,39,105,0.14); border-top-color: var(--ts-brand-primary, #002769); animation: lh-import-spin 0.9s linear infinite; }
+@keyframes lh-import-spin { to { transform: rotate(360deg); } }
+.lh-import-review { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .lh-import-review { grid-template-columns: 1fr; } }
+.lh-import-preview { background: #f4f6f9; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 240px; }
+.lh-import-preview img { width: 100%; max-height: 360px; object-fit: contain; background: #fff; border: 1px solid rgba(15,23,42,0.08); border-radius: 6px; }
+.lh-import-preview-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: #64748b; padding: 0 2px; }
+.lh-import-settings { display: flex; flex-direction: column; gap: 12px; }
+.lh-import-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #334155; border: 0; padding: 0; margin: 0; }
+.lh-import-field > span, .lh-import-field > legend { font-weight: 600; color: #091e42; font-size: 12px; }
+.lh-import-field input[type="text"] { height: 32px; padding: 0 10px; border: 1px solid rgba(15,23,42,0.14); border-radius: 6px; font-size: 13px; }
+.lh-import-field input[type="text"]:focus { outline: 2px solid rgba(0,39,105,0.25); border-color: var(--ts-brand-primary, #002769); }
+.lh-import-field input[type="range"] { width: 100%; }
+.lh-import-mode { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid rgba(15,23,42,0.08); border-radius: 6px; cursor: pointer; margin-bottom: 4px; }
+.lh-import-mode:has(input:checked) { border-color: var(--ts-brand-primary, #002769); background: rgba(0,39,105,0.04); }
+.lh-import-mode strong { display: block; font-size: 13px; color: #091e42; }
+.lh-import-mode small { display: block; color: #64748b; font-size: 11.5px; }
+.lh-import-detected { background: #f8fafc; border: 1px solid rgba(15,23,42,0.06); border-radius: 6px; padding: 10px; font-size: 12px; }
+.lh-import-detected strong { display: block; margin-bottom: 6px; color: #091e42; font-size: 12px; }
+.lh-import-palette { display: flex; gap: 6px; margin-bottom: 8px; }
+.lh-import-swatch { width: 28px; height: 28px; border-radius: 4px; border: 1px solid rgba(15,23,42,0.1); position: relative; }
+.lh-import-swatch::after { content: attr(data-hex); position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #475569; white-space: nowrap; }
+.lh-import-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid rgba(15,23,42,0.08); background: #f8fafc; }
+.lh-import-foot-actions { display: flex; gap: 8px; margin-left: auto; }
+.lh-import-err { color: #b91c1c; font-size: 12.5px; font-weight: 600; }
+</style>
+
 <div id="lh-ctx" class="lh-ctx" hidden role="menu">
   <button type="button" id="lh-ctx-edit" class="lh-ctx__item" role="menuitem">Edit</button>
   <button type="button" id="lh-ctx-tsd" class="lh-ctx__item" role="menuitem">New TS Document</button>
@@ -1426,6 +1591,7 @@
   var tplCat = 'all';
   var patUid = 0;
   var customLogoUri = '';
+  var importedBackground = null;
   var logoSelected = false;
   var logoFit = 'contain';
   var DEFAULT_EL_ORDER = ['top_bar', 'logo', 'org_title', 'tagline', 'contact', 'divider', 'ref_bar', 'footer_rule', 'footer_content', 'bottom_bar'];
@@ -1598,6 +1764,7 @@
       else if (cmd === 'pdf') exportLivePdf();
       else if (cmd === 'tsd' && editingId) createDocFromLetterhead(editingId, SAMPLE_BODIES[bodySampleSel.value] || '');
       else if (cmd === 'del' && editingId) deleteById(editingId);
+      else if (cmd === 'import') openImportModal();
     });
   });
   /* Undo / Redo History Engine */
@@ -1988,6 +2155,29 @@
     return '';
   }
 
+  function buildMiniImportedBgHtml(c) {
+    var imp = c && c.imported_background;
+    if (!imp || !imp.data_uri || imp.mode === 'reference') return '';
+    var op = ((parseInt(imp.opacity, 10) || 95) / 100);
+    var mode = imp.mode || 'stationery';
+    if (mode === 'header_only') {
+      return '<div style="position:absolute;top:0;left:0;right:0;height:30%;pointer-events:none;overflow:hidden;z-index:1;">' +
+        '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:top center;opacity:' + op + ';">' +
+      '</div>';
+    }
+    if (mode === 'stationery') {
+      var hPct = Math.max(8, Math.min(45, Math.round((imp.header_ratio || 0.22) * 100)));
+      var fPct = Math.max(5, Math.min(30, Math.round((imp.footer_ratio || 0.14) * 100)));
+      return '<div style="position:absolute;inset:0;pointer-events:none;z-index:1;">' +
+          '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:fill;opacity:' + op + ';">' +
+        '</div>' +
+        '<div style="position:absolute;left:6px;right:6px;top:calc(' + hPct + '% + 2px);bottom:calc(' + fPct + '% + 2px);background:#ffffff;pointer-events:none;z-index:1;"></div>';
+    }
+    return '<div style="position:absolute;inset:0;pointer-events:none;z-index:1;">' +
+      '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:contain;opacity:' + op + ';">' +
+    '</div>';
+  }
+
   function buildMiniHeaderHtml(c, scale) {
     var accent = escH(c.accent_color || '#002769');
     var brand2 = escH(c.brand_secondary || '#02982E');
@@ -2055,6 +2245,7 @@
           '<div class="lh-card__preview" data-open-lh="' + lh.id + '">' +
             '<div class="lh-card__sheet' + landCls + '" style="font-family:' + (FONT_STACKS[lay.font_style] || FONT_STACKS.sans) + ';background:' + escH(lay.paper_bg || '#ffffff') + ';">' +
               buildBgPatternSvg(lay.bg_pattern, escH(lay.accent_color || '#002769'), escH(lay.brand_secondary || '#02982E'), lay.bg_pattern_opacity != null ? lay.bg_pattern_opacity : 85) +
+              buildMiniImportedBgHtml(lay) +
               buildMiniHeaderHtml(lay, 0.42) +
             '</div>' +
           '</div>' +
@@ -2111,6 +2302,7 @@
         '<div class="lh-card__preview" data-use-tpl="' + escH(p.slug) + '">' +
           '<div class="lh-card__sheet' + landCls + '" style="font-family:' + (FONT_STACKS[lay.font_style] || FONT_STACKS.sans) + ';background:' + escH(lay.paper_bg || '#ffffff') + ';">' +
             buildBgPatternSvg(lay.bg_pattern, escH(lay.accent_color || '#002769'), escH(lay.brand_secondary || '#02982E'), lay.bg_pattern_opacity != null ? lay.bg_pattern_opacity : 85) +
+            buildMiniImportedBgHtml(lay) +
             buildMiniHeaderHtml(lay, 0.4) +
           '</div>' +
         '</div>' +
@@ -2229,6 +2421,7 @@
       element_groups: elementGroups.map(function (g) { return { id: g.id, name: g.name, members: g.members.slice() }; }),
       el_pos: JSON.parse(JSON.stringify(elPos || {})),
       el_align: JSON.parse(JSON.stringify(elAlign || {})),
+      imported_background: importedBackground ? JSON.parse(JSON.stringify(importedBackground)) : null,
     };
   }
 
@@ -2594,6 +2787,39 @@
     paperEl.style.outlineOffset = c.page_border === 'none' ? '0' : '-14px';
 
     var bgHtml = buildBgPatternSvg(c.bg_pattern, accent, brand2, c.bg_pattern_opacity);
+    var imp = c.imported_background;
+    if (imp && imp.data_uri && imp.mode !== 'reference') {
+      var impOp = (parseInt(imp.opacity, 10) || 95) / 100;
+      var mode = imp.mode || 'stationery';
+      if (mode === 'header_only') {
+        bgHtml += '<div style="position:absolute;top:0;left:0;right:0;height:28%;pointer-events:none;overflow:hidden;">' +
+          '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:top center;opacity:' + impOp + ';">' +
+        '</div>';
+      } else if (mode === 'stationery') {
+        /* Stationery mode:
+         *   1. Render the FULL scan at its natural position + opacity so
+         *      header/footer/side-rules/patterns/watermarks are preserved.
+         *   2. Mask the middle "content zone" with a white rectangle so the
+         *      scan's original body text disappears and the user's typed
+         *      content sits on a clean canvas.
+         *   3. Draw a dashed guide around the content zone so designers know
+         *      exactly where the editable area lives. */
+        var hPct = Math.max(8, Math.min(45, Math.round((imp.header_ratio || 0.22) * 100)));
+        var fPct = Math.max(5, Math.min(30, Math.round((imp.footer_ratio || 0.14) * 100)));
+        /* Mask side margin: narrow strip (3% of paper) so the mask hides all
+         * body text while still letting side borders/stripes peek through. */
+        var maskInset = Math.max(10, Math.round(paperEl.clientWidth * 0.03));
+        bgHtml += '<div style="position:absolute;inset:0;pointer-events:none;">' +
+          '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:fill;opacity:' + impOp + ';">' +
+        '</div>';
+        bgHtml += '<div aria-hidden="true" style="position:absolute;left:' + maskInset + 'px;right:' + maskInset + 'px;top:calc(' + hPct + '% + 4px);bottom:calc(' + fPct + '% + 4px);background:#ffffff;pointer-events:none;"></div>';
+        bgHtml += '<div aria-hidden="true" style="position:absolute;left:' + maskInset + 'px;right:' + maskInset + 'px;top:calc(' + hPct + '% + 4px);bottom:calc(' + fPct + '% + 4px);border:1px dashed rgba(37,99,235,0.35);border-radius:4px;pointer-events:none;"></div>';
+      } else {
+        bgHtml += '<div style="position:absolute;inset:0;pointer-events:none;">' +
+          '<img src="' + imp.data_uri + '" alt="" style="width:100%;height:100%;object-fit:contain;opacity:' + impOp + ';">' +
+        '</div>';
+      }
+    }
     if (c.bg_image_data_uri) {
       bgHtml += '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">' +
         '<img src="' + c.bg_image_data_uri + '" alt="" style="width:' + c.bg_image_scale + '%;max-height:60%;object-fit:contain;opacity:' + (c.bg_image_opacity / 100) + ';">' +
@@ -3135,6 +3361,7 @@
 
   function loadIntoDesigner(lh, keepHistory) {
     editingId = lh ? lh.id : null;
+    if (typeof updateUrlForLetterhead === 'function') updateUrlForLetterhead(lh);
     createTsdBtn.hidden = !lh;
     dupBtn.hidden = !lh;
     delBtn.hidden = !lh;
@@ -3235,6 +3462,9 @@
     elementGroups = Array.isArray(lay.element_groups) ? lay.element_groups.slice() : [];
     elPos = (lay.el_pos && typeof lay.el_pos === 'object') ? JSON.parse(JSON.stringify(lay.el_pos)) : {};
     elAlign = (lay.el_align && typeof lay.el_align === 'object') ? JSON.parse(JSON.stringify(lay.el_align)) : {};
+    importedBackground = (lay.imported_background && typeof lay.imported_background === 'object' && lay.imported_background.data_uri)
+      ? JSON.parse(JSON.stringify(lay.imported_background))
+      : null;
     refreshSwitcher();
     renderMediaPane();
     isApplyingHistory = true;
@@ -3738,14 +3968,29 @@
       var qs = new URLSearchParams(window.location.search || '');
       var qPreset = qs.get('preset');
       var qId = parseInt(qs.get('id') || '0', 10);
+      /* Path-based identifier: /letterheads/<id> */
+      var pathMatch = (window.location.pathname || '').match(/\/letterheads\/(\d+)/);
+      var pathId = pathMatch ? parseInt(pathMatch[1], 10) : 0;
       if (qPreset && !selectId) {
         var matchedPreset = presets.find(function (x) { return x.slug === qPreset; });
         if (matchedPreset) { applyPresetToDesigner(matchedPreset, true); return; }
       }
-      var targetId = selectId || qId || 0;
+      var targetId = selectId || pathId || qId || 0;
       var target = targetId ? letterheads.find(function (x) { return x.id === targetId; }) : (letterheads[0] || null);
       loadIntoDesigner(target);
+      updateUrlForLetterhead(target);
     });
+  }
+
+  function updateUrlForLetterhead(lh) {
+    try {
+      var id = lh && lh.id;
+      var base = '/letterheads' + (id ? ('/' + id) : '');
+      var qs = window.location.search || '';
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, '', base + qs);
+      }
+    } catch (e) { /* no-op */ }
   }
 
   loadAll();
@@ -3795,6 +4040,233 @@
       bkSel.value = '';
     });
   })();
+
+  /* --- Letterhead Import (scans / PDFs / images) --- */
+  var lhImport = (function () {
+    var modal = document.getElementById('lh-import-modal');
+    if (!modal) return { open: function () {} };
+    var fileInput = document.getElementById('lh-import-file');
+    var drop = document.getElementById('lh-import-drop');
+    var rightsBox = document.getElementById('lh-import-rights');
+    var analyzeBox = document.getElementById('lh-import-analyze');
+    var applyBtn = document.getElementById('lh-import-apply');
+    var errEl = document.getElementById('lh-import-err');
+    var progressMsg = document.getElementById('lh-import-progress-msg');
+    var previewImg = document.getElementById('lh-import-preview-img');
+    var metaDim = document.getElementById('lh-import-meta-dim');
+    var metaSrc = document.getElementById('lh-import-meta-src');
+    var nameInput = document.getElementById('lh-import-name');
+    var descInput = document.getElementById('lh-import-desc');
+    var opacityInput = document.getElementById('lh-import-opacity');
+    var opacityVal = document.getElementById('lh-import-op-val');
+    var detectedBox = document.getElementById('lh-import-detected');
+    var paletteBox = document.getElementById('lh-import-palette');
+    var kitBox = document.getElementById('lh-import-kit');
+    var pendingImport = null;
+
+    function show(step) {
+      modal.querySelectorAll('[data-step]').forEach(function (s) {
+        s.hidden = s.getAttribute('data-step') !== step;
+      });
+    }
+
+    function setErr(msg) {
+      if (!msg) { errEl.hidden = true; errEl.textContent = ''; return; }
+      errEl.textContent = msg;
+      errEl.hidden = false;
+    }
+
+    function reset() {
+      pendingImport = null;
+      fileInput.value = '';
+      rightsBox.checked = false;
+      analyzeBox.checked = true;
+      applyBtn.disabled = true;
+      setErr('');
+      previewImg.removeAttribute('src');
+      nameInput.value = '';
+      descInput.value = '';
+      opacityInput.value = '95';
+      opacityVal.textContent = '95%';
+      detectedBox.hidden = true;
+      paletteBox.innerHTML = '';
+      kitBox.checked = true;
+      show('pick');
+    }
+
+    function open() {
+      reset();
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+    }
+
+    function close() {
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+    }
+
+    modal.querySelectorAll('[data-import-close]').forEach(function (b) {
+      b.addEventListener('click', close);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.hidden) close();
+    });
+
+    opacityInput.addEventListener('input', function () {
+      opacityVal.textContent = opacityInput.value + '%';
+    });
+
+    /* Drag & drop wiring */
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-drag'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', function () {
+      if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      setErr('');
+      if (!rightsBox.checked) {
+        setErr('Please confirm you have rights to use this artwork.');
+        return;
+      }
+      var fd = new FormData();
+      fd.append('file', file);
+      fd.append('rights_ack', '1');
+      fd.append('analyze', analyzeBox.checked ? '1' : '0');
+      progressMsg.textContent = 'Uploading and preparing your letterhead…';
+      show('loading');
+      fetch('/api/letterheads/import', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
+        body: fd,
+      }).then(function (r) {
+        return r.json().then(function (body) { return { ok: r.ok, body: body }; });
+      }).then(function (res) {
+        if (!res.ok) {
+          var msg = (res.body && (res.body.message || res.body.error)) || 'Upload failed';
+          setErr(msg === 'pdf_render_unavailable'
+            ? 'PDF support is not available on this server — try uploading an image export instead.'
+            : msg === 'file_too_large' ? 'That file is too large (25 MB max for PDFs, 10 MB for images).'
+            : msg === 'unsupported_mime' ? 'Unsupported file type. Please upload a PDF, PNG, JPEG, WebP or TIFF.'
+            : msg === 'rights_ack_required' ? 'Please confirm you have rights to use this artwork.'
+            : msg);
+          show('pick');
+          return;
+        }
+        pendingImport = res.body;
+        showReview(res.body, file.name || '');
+      }).catch(function (err) {
+        setErr('Upload failed: ' + (err && err.message ? err.message : err));
+        show('pick');
+      });
+    }
+
+    function showReview(data, origFilename) {
+      previewImg.src = data.thumbnail_data_uri || '';
+      metaDim.textContent = (data.width || '?') + ' × ' + (data.height || '?') + ' px';
+      metaSrc.textContent = data.source_kind === 'pdf'
+        ? ('PDF · ' + (data.page_count || 1) + ' page' + ((data.page_count || 1) > 1 ? 's' : ''))
+        : 'Image';
+      nameInput.value = data.suggested_name || (origFilename || 'Imported letterhead').replace(/\.[^.]+$/, '');
+      var palette = (data.detection && data.detection.palette) || [];
+      if (palette.length) {
+        paletteBox.innerHTML = palette.map(function (p) {
+          return '<div class="lh-import-swatch" style="background:' + p.hex + ';" data-hex="' + p.hex + '"></div>';
+        }).join('');
+        detectedBox.hidden = false;
+      } else {
+        detectedBox.hidden = true;
+      }
+      applyBtn.disabled = false;
+      show('review');
+    }
+
+    applyBtn.addEventListener('click', function () {
+      if (!pendingImport || !pendingImport.asset_id) return;
+      var mode = (modal.querySelector('input[name="lh-import-mode"]:checked') || {}).value || 'stationery';
+      var payload = {
+        name: (nameInput.value || pendingImport.suggested_name || 'Imported letterhead').trim(),
+        description: (descInput.value || '').trim(),
+        mode: mode,
+        opacity: parseInt(opacityInput.value || '95', 10) || 95,
+        detection: pendingImport.detection || {},
+      };
+      applyBtn.disabled = true;
+      progressMsg.textContent = 'Creating your letterhead…';
+      show('loading');
+
+      var palette = (pendingImport.detection && pendingImport.detection.palette) || [];
+      var createKit = kitBox.checked && palette.length >= 2;
+
+      var kitPromise = createKit ? createBrandKitFromPalette(payload.name, palette) : Promise.resolve(null);
+      kitPromise.then(function (kitId) {
+        if (kitId) payload.brand_identity_kit_id = kitId;
+        return fetch('/api/letterheads/import/' + pendingImport.asset_id + '/apply', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+          body: JSON.stringify(payload),
+        });
+      }).then(function (r) {
+        return r.json().then(function (body) { return { ok: r.ok, body: body }; });
+      }).then(function (res) {
+        if (!res.ok) {
+          setErr((res.body && (res.body.message || res.body.error)) || 'Could not create letterhead');
+          show('review');
+          applyBtn.disabled = false;
+          return;
+        }
+        close();
+        if (typeof loadAll === 'function' && res.body && res.body.id) {
+          loadAll(res.body.id).then(function () {
+            if (typeof switchMainView === 'function') switchMainView('designer');
+            if (typeof saveMsg !== 'undefined' && saveMsg) {
+              saveMsg.textContent = 'Imported letterhead created';
+              setTimeout(function () { if (saveMsg.textContent === 'Imported letterhead created') saveMsg.textContent = ''; }, 2600);
+            }
+          });
+        }
+      }).catch(function (err) {
+        setErr('Failed: ' + (err && err.message ? err.message : err));
+        show('review');
+        applyBtn.disabled = false;
+      });
+    });
+
+    function createBrandKitFromPalette(brandName, palette) {
+      if (!palette || palette.length < 2) return Promise.resolve(null);
+      var body = {
+        brand_name: brandName || 'Imported letterhead',
+        primary_color: palette[0].hex,
+        secondary_color: palette[1].hex,
+        dark_color: (palette[2] && palette[2].hex) || '#1f2937',
+        source: 'letterhead_import',
+      };
+      return fetch('/api/brand-studio/kits', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+        body: JSON.stringify(body),
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { return (j && (j.id || (j.kit && j.kit.id))) || null; })
+        .catch(function () { return null; });
+    }
+
+    return { open: open };
+  })();
+
+  function openImportModal() { lhImport.open(); }
+  window.__lhOpenImport = openImportModal;
 })();
 </script>
 {% endblock %}
